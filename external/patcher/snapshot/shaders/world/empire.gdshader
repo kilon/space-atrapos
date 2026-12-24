@@ -2,7 +2,7 @@
 // their bays - one material for a whole model, each face's part of it by its
 // vertex colour's red channel (zone = round(r * 16)):
 //   0 main paint / stone   1 accent paint   2 dark iron   3 bright steel
-//   4 a lamp (its blue channel: the empire's colour, red, green, white, an engine's blue; green: flashing)   5 a screen (its UV a radar)   6 the roundel (UV: the disc - the
+//   4 a lamp (its blue channel: the empire's colour, red, green, white, an engine's blue; green: flashing)   5 a screen (its green or blue channel: which display - screens.gdshaderinc; 0: plain lit glass, still water)   6 the roundel (UV: the disc - the
 //   empire's emblem)   7 a banner (UV: the cloth - the emblem on it)
 //   8 pale leather   9 accent cloth (green channel 1: a carpet's border)
 //   10 leaves   11 hazard stripes   12 the frieze (UV: along, across; green
@@ -25,6 +25,7 @@ render_mode cull_disabled;
 global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
 #endif
 #include "res://shaders/world/lod_morph.gdshaderinc"
+#include "res://shaders/world/screens.gdshaderinc"
 
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 uniform vec3 cream : source_color = vec3(0.80, 0.74, 0.62);     // (the main colour)
@@ -521,14 +522,17 @@ void fragment() {
 		emit = lamp * 3.2 * glow * lit;
 		rough = 0.3;
 	} else if (zone == 5) {
-		vec2 q = UV * 2.0 - 1.0;
-		float rr = length(q);
-		float rings = smoothstep(0.04, 0.0, abs(fract(rr * 4.0) - 0.5) - 0.44);
-		float grid = smoothstep(0.03, 0.0, min(abs(fract(UV.x * 8.0) - 0.5), abs(fract(UV.y * 5.0) - 0.5)) - 0.46);
-		float sweep = pow(max(0.0, cos(atan(q.y, q.x) - game_time * 1.3)), 24.0) * step(rr, 1.0);
-		col = vec3(0.02, 0.04, 0.06);
-		emit = screen * (0.25 + 0.9 * max(rings * step(rr, 1.0), grid * 0.5) + sweep) * glow;
-		rough = 0.08;
+		float pick = zone_override >= 0.0 ? 0.0 : max(v_col.g, v_col.b);
+		if (pick > 0.03) {
+			col = vec3(0.012, 0.01, 0.009);
+			emit = screen_light(UV, pick, game_time) * glow;
+			rough = 0.16;
+		} else {
+			float lap = n3(v_obj * 0.35 + vec3(game_time * 0.03, game_time * 0.02, 0.0)) * n3(v_obj * 0.9 - vec3(0.0, game_time * 0.05, game_time * 0.03));
+			col = vec3(0.02, 0.04, 0.06);
+			emit = screen * (0.22 + 1.5 * lap * lap) * glow;
+			rough = 0.08;
+		}
 		met = 0.0;
 	} else if (zone == 6) {
 		vec2 q = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);

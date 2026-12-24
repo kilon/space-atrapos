@@ -204,7 +204,8 @@ static func _terminal(m: EmpireKit.Mesher, L, G, solids: Array, doors: Array, po
 	for span in [Vector2(-17.0, -5.0), Vector2(5.0, 13.0)]:
 		_sb(m, Vector3(cx.x, FLOOR, span.x), Vector3(cx.y, 1.06, span.y), EmpireKit.MAIN, solids)
 		_bx(m, Vector3(cx.x - 0.12, 1.06, span.x - 0.1), Vector3(cx.y + 0.05, 1.14, span.y + 0.1), EmpireKit.ACCENT)
-	m.panel(Vector3(x1 - WALL_T - 0.03, 3.4, -11.0), Vector3(0, 0, 4.6), Vector3(0, -0.8, 0), EmpireKit.SCREEN, Vector3(-1, 0, 0))   # (the departures board)
+	for b: Array in [[-14.4, 1.15, EmpireKit.SCR.FLOWS], [-11.0, 2.2, EmpireKit.SCR.BOARD], [-7.6, 1.15, EmpireKit.SCR.LOG]]:   # (the departures board, a display each side)
+		m.panel(Vector3(x1 - WALL_T - 0.03, 3.4, b[0]), Vector3(0, 0, b[1]), Vector3(0, -0.8, 0), EmpireKit.SCREEN, Vector3(-1, 0, 0), EmpireKit.scr(b[2]))
 	_bx(m, Vector3(x1 - WALL_T - 0.08, 2.48, -15.8), Vector3(x1 - WALL_T, 4.32, -6.2), EmpireKit.STEEL)
 	m.disc(Vector3(x1 - WALL_T - 0.03, 3.6, 9.0), Vector3(-1, 0, 0), Vector3.UP, 1.0, EmpireKit.ROUNDEL, 28)   # (the emblem over the other desk)
 	for bx: float in BENCH_X:
@@ -271,7 +272,7 @@ static func _tower(m: EmpireKit.Mesher, L, solids: Array, doors: Array, posts: A
 	_bx(m, Vector3(c.x - 2.1, 1.06, c.z + 1.3), Vector3(c.x + 2.1, 1.14, c.z + 2.3), EmpireKit.ACCENT)
 	m.panel(Vector3(c.x, 1.3, z1 - WALL_T - 0.03), Vector3(0.85, 0, 0), Vector3(0, -1.2, 0), EmpireKit.STEEL, Vector3(0, 0, -1))   # (the lift's door)
 	_bx(m, Vector3(c.x - 1.05, FLOOR, z1 - WALL_T - 0.08), Vector3(c.x + 1.05, 2.7, z1 - WALL_T), EmpireKit.IRON)
-	m.panel(Vector3(c.x, 2.95, z1 - WALL_T - 0.05), Vector3(0.4, 0, 0), Vector3(0, -0.12, 0), EmpireKit.SCREEN, Vector3(0, 0, -1))
+	m.panel(Vector3(c.x, 2.95, z1 - WALL_T - 0.05), Vector3(0.4, 0, 0), Vector3(0, -0.12, 0), EmpireKit.SCREEN, Vector3(0, 0, -1), EmpireKit.scr(EmpireKit.SCR.KEYS))
 	_ceil(L, c.x - 3.0, c.x + 3.0, c.z - 1.0, c.z + 1.0, LOBBY_H - 0.02)
 	inner.append(Vector3(c.x, 4.8, c.z - 1.0))
 	posts.append(["controller", Vector3(c.x, FLOOR, c.z + 3.4), Vector3(0, 0, -1), false])

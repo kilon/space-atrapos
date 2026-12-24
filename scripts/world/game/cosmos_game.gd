@@ -52,20 +52,6 @@ static func begin(continue_save: bool) -> void:
 	started = true
 
 
-## begin(true) with the save read and parsed on a worker (0.7 s that were the
-## loading frame's): a coroutine - the loading veil's prepare awaits it.
-static func begin_later() -> void:
-	var slot := SaveGame.latest_slot()
-	var out := {}
-	var task := WorkerThreadPool.add_task(func(): out["p"] = SaveGame.read_save(slot))
-	var tree := Engine.get_main_loop() as SceneTree
-	while not WorkerThreadPool.is_task_completed(task):
-		await tree.process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
-	begin(false)
-	_begin_with(out.get("p", {}))
-
-
 static func _begin_with(parsed: Dictionary) -> void:
 	if not parsed.is_empty():
 		state = parsed.get("state", {})

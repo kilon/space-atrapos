@@ -552,6 +552,36 @@ func build(m: Mesh) -> void:
 ## Works out the triangles, edges, neighbours and faces from the surfaces (the
 ## triangles of no face yet - a mesh just read, a subdivision's - grouped into faces).
 func derive() -> void:
+	var nat: RefCounted = (load("res://scripts/core/native.gd") as GDScript).call("make", &"AtrTopo")
+	var r: Array = nat.derive([points, surfs.map(func(s): return s.vp), surfs.map(func(s): return s.idx), surfs.map(func(s): return s.face)]) if nat != null else []
+	if r.is_empty():
+		_derive_made()
+	else:
+		tris = r[0]
+		tri_surf = r[1]
+		tri_at = r[2]
+		tri_face = r[3]
+		pv_start = r[4]
+		pv = r[5]
+		edges = r[6]
+		edge_of = r[7]
+		edge_tris = r[8]
+		edge_tn = r[9]
+		edge_more = r[10]
+		tri_edges = r[11]
+		adj_start = r[12]
+		adj = r[13]
+		edge_inner = r[14]
+		face_n = r[15]
+		face_live = r[15]
+		for i in surfs.size():
+			(surfs[i] as Surf).face = r[16][i]
+	_topo_ids += 1
+	topo = _topo_ids
+
+
+## derive worked out (native/src/topo.cpp's the same, step for step - change both; tests/test_native_topo.gd).
+func _derive_made() -> void:
 	var n := points.size()
 	tris = PackedInt32Array()
 	tri_surf = PackedInt32Array()
@@ -660,8 +690,6 @@ func derive() -> void:
 	for e in edge_tn.size():
 		if edge_tn[e] == 2 and tri_face[edge_tris[e * 2]] == tri_face[edge_tris[e * 2 + 1]]:
 			edge_inner[e] = 1
-	_topo_ids += 1
-	topo = _topo_ids
 
 
 ## The faces numbered 0 .. face_n - 1 (in the triangles' order), in the surfaces too.

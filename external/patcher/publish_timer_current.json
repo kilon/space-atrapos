@@ -1,82 +1,102 @@
 {
  "command": "publish",
- "start": 1798060665.1504724,
+ "start": 1798070134.3751178,
  "phases": [
   {
+   "name": "clear the machine",
+   "start": 1798070134.3964689,
+   "end": 1798070187.056065,
+   "notes": []
+  },
+  {
    "name": "tests: whole suite",
-   "start": 1798060665.1712277,
-   "end": 1798062548.7117271,
+   "start": 1798070187.056065,
+   "end": 1798071684.3896937,
+   "notes": [
+    "the user's playtest open from 02:17 during the suite (tests at nice 19)"
+   ]
+  },
+  {
+   "name": "Talos opening faster (asked mid-publish)",
+   "start": 1798071684.3896937,
+   "end": 1798075438.6532664,
+   "notes": []
+  },
+  {
+   "name": "port the game's slowest code to C++",
+   "start": 1798075438.6532664,
+   "end": 1798075683.4133573,
+   "notes": []
+  },
+  {
+   "name": "tests: whole suite",
+   "start": 1798075683.4133573,
+   "end": 1798077560.1125038,
+   "notes": []
+  },
+  {
+   "name": "fix: what the suite found",
+   "start": 1798077560.1125038,
+   "end": 1798078135.06954,
    "notes": []
   },
   {
    "name": "loading + memory",
-   "start": 1798062548.7117271,
-   "end": 1798062604.5393326,
+   "start": 1798078135.06954,
+   "end": 1798078241.1463635,
+   "notes": []
+  },
+  {
+   "name": "fix: the title slow to appear",
+   "start": 1798078241.1463635,
+   "end": 1798078352.2470007,
    "notes": []
   },
   {
    "name": "frame rate",
-   "start": 1798062604.5393326,
-   "end": 1798062687.1118133,
+   "start": 1798078352.2470007,
+   "end": 1798078676.8581789,
    "notes": []
   },
   {
    "name": "paused (the user's time)",
-   "start": 1798062687.1118133,
-   "end": 1798062727.6208167,
+   "start": 1798078676.8581789,
+   "end": 1798078717.3998692,
    "notes": [],
    "paused": true,
    "was": "frame rate"
   },
   {
    "name": "frame rate",
-   "start": 1798062727.6208167,
-   "end": 1798062990.6043801,
+   "start": 1798078717.3998692,
+   "end": 1798078820.9719322,
+   "notes": []
+  },
+  {
+   "name": "fix: material table crash",
+   "start": 1798078820.9719322,
+   "end": 1798079102.0402434,
    "notes": []
   },
   {
    "name": "paused (the user's time)",
-   "start": 1798062990.6043801,
-   "end": 1798063031.1041982,
+   "start": 1798079102.0402434,
+   "end": 1798079142.5669665,
    "notes": [],
    "paused": true,
-   "was": "frame rate"
+   "was": "fix: material table crash"
   },
   {
-   "name": "frame rate",
-   "start": 1798063031.1041982,
-   "end": 1798063076.0587022,
-   "notes": []
-  },
-  {
-   "name": "fix: a half-second freeze under the loading screen",
-   "start": 1798063076.0587022,
-   "end": 1798063243.5152402,
-   "notes": []
-  },
-  {
-   "name": "paused (the user's time)",
-   "start": 1798063243.5152402,
-   "end": 1798063284.038521,
-   "notes": [],
-   "paused": true,
-   "was": "fix: a half-second freeze under the loading screen"
-  },
-  {
-   "name": "fix: a half-second freeze under the loading screen",
-   "start": 1798063284.038521,
-   "end": 1798063725.4285233,
-   "notes": []
-  },
-  {
-   "name": "loading + memory + frame rate again, touched tests",
-   "start": 1798063725.4285233,
-   "end": 1798064404.5627735,
-   "notes": []
+   "name": "fix: material table crash",
+   "start": 1798079142.5669665,
+   "end": 1798079399.888852,
+   "notes": [
+    "fps: KDE's file indexer took a core for ~18 min (set off by my user-data backup): camp 117-122 -> 132 once it ended"
+   ]
   },
   {
    "name": "publish change",
-   "start": 1798064404.5627735,
+   "start": 1798079399.888852,
    "end": null,
    "notes": []
   }

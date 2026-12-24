@@ -2097,7 +2097,8 @@ func _bake() -> void:
 		FORM.draw(func(id: String) -> EmpireKit.Mesher:
 			SEC.part(m, id)
 			return m, _bake_piece, data, ops)
-		m.st.index()   # (corners the same in every way joined: a third of them left, the triangles as they were)
+		if m.st != null:   # (none: recorded as cages)
+			m.st.index()   # (corners the same in every way joined: a third of them left, the triangles as they were)
 		var arr := m.arrays()
 		hold["arrays"] = arr
 		var bm := ArrayMesh.new()   # (made here too: its corners packed for the graphics card on the worker)

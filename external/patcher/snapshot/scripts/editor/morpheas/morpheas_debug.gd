@@ -201,7 +201,7 @@ static func tris_of(v: Object) -> int:
 	if not v is RefCounted:
 		return -1
 	var n = v.get("n")
-	if n is int and v.get("st") is SurfaceTool:
+	if n is int and v.get("st") is RefCounted:   # (a SurfaceTool, or the native code's gatherer)
 		return n
 	for k in ["idx", "ix"]:
 		var a = v.get(k)

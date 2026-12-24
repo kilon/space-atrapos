@@ -199,7 +199,7 @@ static func _mesher(style: int) -> EmpireKit.Mesher:
 		var fx: float = sx * (hx + RIB - 0.02)
 		m.panel(Vector3(fx, H - 0.32, 0), Vector3(0, 0, hz - p - 0.08), Vector3(0, 0.07, 0), EmpireKit.HAZARD, Vector3(sx, 0, 0))
 		m.disc(Vector3(fx + sx * 0.005, H * 0.48, -hz * 0.35), Vector3(sx, 0, 0), Vector3.UP, 0.42, EmpireKit.ROUNDEL, 24)
-		m.panel(Vector3(fx + sx * 0.005, H * 0.42, hz * 0.45), Vector3(0, 0, 0.28), Vector3(0, 0.16, 0), EmpireKit.SCREEN, Vector3(sx, 0, 0))
+		m.panel(Vector3(fx + sx * 0.005, H * 0.42, hz * 0.45), Vector3(0, 0, 0.28), Vector3(0, -0.16, 0), EmpireKit.SCREEN, Vector3(sx, 0, 0), EmpireKit.scr(EmpireKit.SCR.LOG))
 	m.panel(Vector3(0, H * 0.78, dz + 0.035), Vector3(0.24, 0, 0), Vector3(0, 0.1, 0), EmpireKit.HAZARD, Vector3(0, 0, 1))
 	# Its feet: forklift-free (no pockets) - skids under it the clamps lock beside.
 	for sx in [-1.0, 1.0]:

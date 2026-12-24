@@ -192,6 +192,9 @@ static func economise(o: Dictionary, opts := {}) -> Dictionary:
 	var E: Dictionary = o["e"]
 	var pf: PackedByteArray = o.get("pf", PackedByteArray())
 	var fm: PackedInt32Array = o.get("fm", PackedInt32Array())
+	var nat: Variant = null if bool(opts.get("plain", false)) else (load("res://scripts/core/native.gd") as GDScript).call("make", &"AtrCage")
+	if nat != null and _economise_native(nat, o, st, tol, cos_corner):
+		return st
 	var alive := PackedByteArray()
 	alive.resize(F.size() / 4)
 	alive.fill(1)
@@ -305,6 +308,59 @@ static func economise(o: Dictionary, opts := {}) -> Dictionary:
 	st["points"] = (o["p"] as PackedVector3Array).size()
 	st["faces"] = (o["f"] as PackedInt32Array).size() / 4
 	return st
+
+
+## The same by the native library (native/src/cage.cpp: everything below, step for step - change both;
+## tests/test_native_cage.gd): what it merged and the edges it bent put into `o`. False: the scripts must.
+static func _economise_native(nat: RefCounted, o: Dictionary, st: Dictionary, tol: float, cos_corner: float) -> bool:
+	var E: Dictionary = o["e"]
+	var ek := PackedInt32Array()
+	var es := PackedInt32Array()
+	for k: Vector2i in E:
+		ek.append(k.x)
+		ek.append(k.y)
+		es.append(int((E[k] as Dictionary).get("s", 0)))
+	var F: PackedInt32Array = o["f"]
+	var fm: PackedInt32Array = o.get("fm", PackedInt32Array())
+	var r: Array = nat.economise([o["p"], F, fm, o.get("pf", PackedByteArray()), ek, es, tol, cos_corner])
+	if r.is_empty():
+		return false
+	st["loops"] = int((r[4] as PackedFloat64Array)[0])
+	st["max_dev"] = float((r[4] as PackedFloat64Array)[1])
+	if int(st["loops"]) == 0:
+		st.merge({"points": (o["p"] as PackedVector3Array).size(), "faces": F.size() / 4})
+		return true
+	var log: PackedInt32Array = r[2]
+	var ctrl: PackedVector3Array = r[3]
+	var at := 0
+	for i in range(0, log.size(), 3):
+		if log[i] == 0:
+			E.erase(ECO.ekey(log[i + 1], log[i + 2]))
+		else:
+			ECO.set_edge(o, log[i + 1], log[i + 2], ECO.BEZIER, ctrl.slice(at, at + 2))
+			at += 2
+	var add: PackedInt32Array = r[1]
+	var fa: Variant = o.get("fa")
+	var fu: Variant = o.get("fuv")
+	for i in range(0, add.size(), 6):
+		F.append_array(add.slice(i, i + 4))
+		if not fm.is_empty():
+			fm.append(fm[add[i + 4]])
+		if fa is PackedColorArray:
+			fa.append(fa[add[i + 4]])
+		if fu is PackedFloat32Array:
+			fu.append_array(_corner_uvs(F, fu, Array(add.slice(i, i + 6))))
+	if fa is PackedColorArray:
+		o["fa"] = fa
+	if fu is PackedFloat32Array:
+		o["fuv"] = fu
+	o["f"] = F
+	o["fm"] = fm
+	_compact(o, r[0])
+	o["level"] = SMOOTH_LEVEL
+	st["points"] = (o["p"] as PackedVector3Array).size()
+	st["faces"] = (o["f"] as PackedInt32Array).size() / 4
+	return true
 
 
 static func _vfaces(F: PackedInt32Array, alive: PackedByteArray, n: int) -> Array:

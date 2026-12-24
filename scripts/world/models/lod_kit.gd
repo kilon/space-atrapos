@@ -191,9 +191,14 @@ class _Targeted:
 	var ns: PackedVector3Array
 	var st := SurfaceTool.new()
 	var step := STEP
+	var nat: RefCounted = null   # (ways.cpp's weld, facing: _init's and indices()')
+	var _from := PackedInt32Array()
+	var _of := PackedInt32Array()
 
-	func _init(arrays: Array, huge: bool) -> void:
+	## (`fast` false: the scripts' own way - the tests')
+	func _init(arrays: Array, huge: bool, fast := true) -> void:
 		step = STEP_HUGE if huge else STEP
+		nat = LodMorph.NATIVE.make(&"AtrWays") if fast else null
 		var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		if arrays[Mesh.ARRAY_NORMAL] != null:
 			ns = arrays[Mesh.ARRAY_NORMAL]
@@ -204,6 +209,13 @@ class _Targeted:
 			lo = lo.min(p)
 			hi = hi.max(p)
 		var q := maxf((hi - lo).length() * 1e-5, 1e-6)
+		if nat != null:
+			var w: Array = nat.weld(vs, ix, q)
+			wv = w[0]
+			_from = w[2]
+			_of = w[3]
+			_simple(w[1])
+			return
 		var key_of := {}
 		var weld := PackedInt32Array()
 		weld.resize(vs.size())
@@ -221,6 +233,9 @@ class _Targeted:
 		wi.resize(ix.size())
 		for i in ix.size():
 			wi[i] = weld[ix[i]]
+		_simple(wi)
+
+	func _simple(wi: PackedInt32Array) -> void:
 		var pa := []
 		pa.resize(Mesh.ARRAY_MAX)
 		pa[Mesh.ARRAY_VERTEX] = wv
@@ -244,6 +259,8 @@ class _Targeted:
 		return out
 
 	func indices(li: PackedInt32Array) -> PackedInt32Array:
+		if nat != null:
+			return nat.facing(li, wv, _from, _of, ns)
 		var oi := PackedInt32Array()
 		oi.resize(li.size())
 		for t in range(0, li.size(), 3):

@@ -3,6 +3,7 @@ extends Control
 ## stays loaded and paused underneath, and "Start Game" becomes "Resume".
 
 const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
+const TALOS_AHEAD := preload("res://scripts/core/talos_ahead.gd")   # (with the title: loaded later it waited for the world's code, seconds)
 const GAME_SCENE := "res://scenes/world/cosmos.tscn"
 const EDITOR_SCENE := "res://scenes/editor/editor.tscn"
 const LATER_SCENES := ["res://scenes/world/cosmos.tscn", "res://scenes/ui/station_menu.tscn", "res://scenes/ui/ship_menu.tscn"]
@@ -142,12 +143,6 @@ func _ready() -> void:
 		# The corners: what's at work in the background (lower left), the version and the work to do (right).
 		_work = TitleWork.new()
 		add_child(_work)
-		if not Engine.has_meta("booted"):   # (the game's start: a loading screen over the title till its background work's done)
-			Engine.set_meta("booted", true)
-			var bv: CanvasLayer = load("res://scripts/ui/boot_veil.gd").new()
-			bv.name = "BootVeil"
-			bv.work = _work
-			add_child(bv)
 		_progress = TitleProgress.new()
 		add_child(_progress)
 
@@ -244,7 +239,7 @@ func _start_warmup() -> void:
 	LATE.hold(true)   # (the world's code: compiled behind the menu, once it's up)
 	for i in 3:
 		await get_tree().process_frame
-	while is_inside_tree() and has_node("BootVeil"):
+	while is_inside_tree() and get_tree().root.has_node("BootVeil"):
 		await get_tree().process_frame
 	LATE.hold(false)
 	await LATE.wait()
@@ -304,23 +299,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Talos's scripts and scenes loaded in the background a few seconds after the title shows (Morpheas - what
-## Talos opens on - with its modelling, ECurves, is thousands of lines: ~0.4 s compiled in the foreground), so
-## the first click on Talos finds them ready. Not in a browser (loading scripts on threads there stalls).
+## Talos's code compiled in the background from here on, also into a game begun at once (talos_ahead.gd): the first
+## click on Talos finds it ready. Not in a browser (loading scripts on threads there stalls).
 func _warm_talos() -> void:
-	if Settings.on_web() or DisplayServer.get_name() == "headless":
-		return
-	await get_tree().create_timer(3.0).timeout
-	# (and not before the warm-up's game scripts are all in - CosmosWarm loads them on this thread, and a script
-	# compiled on a loader thread holds the compiler: one of theirs waited ~0.6 s behind Morpheas's, a frozen title)
-	var t0 := Time.get_ticks_msec()
-	while is_inside_tree() and not Engine.has_meta("warm_gs_in") and Time.get_ticks_msec() - t0 < 60000:
-		await get_tree().create_timer(0.25).timeout
-	if not is_inside_tree():
-		return
-	for path in [EDITOR_SCENE, TalosNav.SCENES["morpheas"]]:
-		if not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path, "", true)
+	TALOS_AHEAD.begin()
 
 
 ## Talos from the title screen - once the game's art is in (it shows all of it).
@@ -348,8 +330,10 @@ func _on_space3d(continue_save := false) -> void:
 		cw.arrive_from = ""
 	if continue_save:
 		LoadVeil.change_to("res://scenes/world/cosmos.tscn", "Continue", func(_progress):
+			LATE.hold(false)
+			var st: Dictionary = await SaveGame.read_ahead(SaveGame.latest_slot())
 			await LATE.wait(true)
-			await LATE.of("CosmosGame").begin_later(), "Loading your save", true)
+			LATE.of("CosmosGame").begin_state(st), "Loading your save", true, SaveGame.latest_slot())
 	else:
 		LoadVeil.change_to("res://scenes/world/cosmos.tscn", "New game", func(progress):
 			await Galaxy.new_game_async(progress, true)

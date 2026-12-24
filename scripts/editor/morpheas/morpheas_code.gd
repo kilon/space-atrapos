@@ -14,6 +14,7 @@ extends VBoxContainer
 ## errors of the last compile marked in their own gutter and the first under it (no tooltips over the code). Ctrl+S saves (through EditTarget: the game, or the
 ## mod being made), Revert drops the edits.
 
+signal opened                 # (a file's editor made: the code is being looked at)
 signal edited(path: String)
 signal saved(path: String)
 signal shown(path: String)
@@ -52,10 +53,26 @@ var top_row: HBoxContainer
 class Doc:
 	extends RefCounted
 	var path := ""
-	var edit: CodeEdit
+	## Its editor - made the first time it's asked for: Morpheas shows no code panel, and a big file's text laid out,
+	## coloured and outlined was a quarter of the wait for Talos to open.
+	var edit: CodeEdit:
+		get:
+			if made == null and maker.is_valid():
+				maker.call(self)
+			return made
+	var made: CodeEdit          # (the editor if it's there: never made by asking)
+	var maker: Callable
 	var saved_text := ""
 	var errors: Array = []      # [line (1-based), message]
-	var statements := {}        # line (1-based) -> true: where a breakpoint can go
+	## line (1-based) -> true: where a breakpoint can go (worked out when asked for; {} again after a change)
+	var statements := {}:
+		get:
+			if statements.is_empty():
+				statements = MorpheasDebug.statement_lines(text())
+			return statements
+
+	func text() -> String:
+		return made.text if made != null else saved_text
 
 
 func _ready() -> void:
@@ -220,7 +237,8 @@ static var wrap := true
 func toggle_wrap() -> void:
 	wrap = not wrap
 	for p in docs:
-		_wrap_of((docs[p] as Doc).edit)
+		if (docs[p] as Doc).made != null:
+			_wrap_of((docs[p] as Doc).made)
 	var t := find_child("WrapToggle", true, false) as Button
 	if t:
 		t.set_pressed_no_signal(wrap)
@@ -280,15 +298,11 @@ func open_file(path: String, line := -1) -> Doc:
 		var d := Doc.new()
 		d.path = path
 		d.saved_text = text
-		d.edit = _make_edit(path)
-		d.edit.text = text
-		d.edit.clear_undo_history()
-		d.statements = MorpheasDebug.statement_lines(text)
+		d.maker = _edit_for
 		docs[path] = d
 		order.append(path)
-		_stack.add_child(d.edit)
-		d.edit.minimap_draw = size.x <= 0.0 or size.x >= MINIMAP_FROM
-		d.edit.visible = false
+		if is_visible_in_tree():
+			_edit_for(d)
 		_refresh_tabs()
 	show_file(path)
 	if line > 0:
@@ -296,12 +310,40 @@ func open_file(path: String, line := -1) -> Doc:
 	return docs[path]
 
 
+## `d`'s editor made, its text in it.
+func _edit_for(d: Doc) -> void:
+	var c := _make_edit(d.path)
+	c.set_meta("filling", true)   # (its text put in isn't an edit; its signals not blocked: its own gutters count the lines by them)
+	c.text = d.saved_text
+	c.remove_meta("filling")
+	c.clear_undo_history()
+	d.made = c
+	_stack.add_child(c)
+	c.minimap_draw = size.x <= 0.0 or size.x >= MINIMAP_FROM
+	c.visible = d.path == current
+	if not d.errors.is_empty():
+		set_errors(d.path, d.errors)
+	if d.path == current:
+		_fill_outline()
+		_search_lit()
+	opened.emit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _stack != null and is_visible_in_tree() and doc() != null:
+		doc().edit   # (shown: the file's editor made)
+
+
 func show_file(path: String) -> void:
 	if not docs.has(path):
 		return
 	current = path
+	if is_visible_in_tree():
+		(docs[path] as Doc).edit
 	for p in docs:
-		(docs[p] as Doc).edit.visible = p == path
+		var c := (docs[p] as Doc).made
+		if c != null:
+			c.visible = p == path
 	_tabs.set_block_signals(true)
 	_tabs.current_tab = order.find(path)
 	_tabs.set_block_signals(false)
@@ -323,7 +365,8 @@ func close_file(path: String) -> void:
 func _close_now(path: String) -> void:
 	if not docs.has(path):
 		return
-	(docs[path] as Doc).edit.queue_free()
+	if (docs[path] as Doc).made != null:
+		(docs[path] as Doc).made.queue_free()
 	docs.erase(path)
 	order.erase(path)
 	_refresh_tabs()
@@ -346,16 +389,18 @@ func text_of(path: String) -> String:
 	if not docs.has(path):
 		return FileAccess.get_file_as_string(EditTarget.read_path(path))
 	var d: Doc = docs[path]
-	if d.edit.text == d.saved_text:   # (unedited here: the file as it's now on disk - edited outside the game since it
+	if d.text() == d.saved_text:   # (unedited here: the file as it's now on disk - edited outside the game since it
 		var disk := FileAccess.get_file_as_string(EditTarget.read_path(path))   # was opened, 2026-12-11; the main thread's)
 		if disk != "" and disk != d.saved_text:
 			d.saved_text = disk
-			d.edit.text = disk
-	return d.edit.text
+			d.statements = {}
+			if d.made != null:
+				d.made.text = disk
+	return d.text()
 
 
 func is_dirty(path: String) -> bool:
-	return docs.has(path) and (docs[path] as Doc).edit.text != (docs[path] as Doc).saved_text
+	return docs.has(path) and (docs[path] as Doc).made != null and (docs[path] as Doc).made.text != (docs[path] as Doc).saved_text
 
 
 func any_dirty() -> bool:
@@ -378,9 +423,9 @@ func save(path := "") -> bool:
 	var f := FileAccess.open(EditTarget.write_path(path), FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(d.edit.text)
+	f.store_string(d.text())
 	f.close()
-	d.saved_text = d.edit.text
+	d.saved_text = d.text()
 	_refresh_tabs()
 	saved.emit(path)
 	return true
@@ -393,7 +438,8 @@ func revert(path := "") -> void:
 		return
 	var d: Doc = docs[path]
 	d.saved_text = FileAccess.get_file_as_string(EditTarget.read_path(path))
-	d.edit.text = d.saved_text
+	if d.made != null:
+		d.made.text = d.saved_text
 	_after_change(path)
 
 
@@ -461,7 +507,9 @@ func _make_edit(path: String) -> CodeEdit:
 	if MorpheasShader.is_shader(path):   # (shader code: its comments, no breakpoints)
 		c.delimiter_comments = ["//", "/* */"]
 		c.gutters_draw_breakpoints_gutter = false
-	c.text_changed.connect(func(): _after_change(path))
+	c.text_changed.connect(func():
+		if not c.has_meta("filling"):
+			_after_change(path))
 	c.code_completion_requested.connect(func(): _complete(c, path))
 	c.symbol_validate.connect(func(w): c.set_symbol_lookup_word_as_valid(not _definition(path, c, w, -1, -1).is_empty()))
 	c.symbol_lookup.connect(func(w, l, col2): _goto_definition(path, c, w, l, col2))
@@ -504,7 +552,8 @@ func _highlighter_for(path: String) -> CodeHighlighter:
 ## The project's class names are known (GdIndex built): coloured as classes.
 func index_ready() -> void:
 	for p in docs:
-		(docs[p] as Doc).edit.syntax_highlighter = _highlighter_for(p)
+		if (docs[p] as Doc).made != null:
+			(docs[p] as Doc).made.syntax_highlighter = _highlighter_for(p)
 	_fill_outline()
 
 
@@ -512,16 +561,16 @@ func _after_change(path: String) -> void:
 	if not docs.has(path):
 		return
 	var d: Doc = docs[path]
-	d.statements = MorpheasDebug.statement_lines(d.edit.text)
+	d.statements = {}
 	if index and not MorpheasShader.is_shader(path):
-		index.scan(path, d.edit.text)
+		index.scan(path, d.text())
 	_refresh_tabs()
 	if path == current:
 		_fill_outline()
 	edited.emit(path)
 	# (typing a name: its completions offered after two letters)
-	var c := d.edit
-	if c.has_focus() and c.get_caret_count() == 1:
+	var c := d.made
+	if c != null and c.has_focus() and c.get_caret_count() == 1:
 		var w := _word_before(c)
 		if w.length() >= 2 and w.is_valid_identifier():
 			c.request_code_completion()
@@ -548,10 +597,10 @@ func _fill_outline() -> void:
 		return
 	_outline.clear()
 	var d := doc()
-	if d == null:
+	if d == null or d.made == null:
 		return
 	var tmp := GdIndex.new()
-	tmp.scan(d.path, d.edit.text)
+	tmp.scan(d.path, d.text())
 	var f := _outline_filter.text.strip_edges().to_lower()
 	var marks := {"func": "ƒ", "const": "C", "var": "v", "signal": "s", "enum": "E", "class": "▣"}
 	var cols := {"func": NeonTheme.HEAD.lightened(0.2), "const": NeonTheme.INFO, "var": NeonTheme.TEXT, "signal": EditorIcons.GREEN, "enum": NeonTheme.PINK, "class": NeonTheme.PINK}
@@ -559,7 +608,7 @@ func _fill_outline() -> void:
 	if MorpheasShader.is_shader(d.path):   # (a shader's: its uniforms, varyings, consts, structs and functions)
 		marks.merge({"uniform": "U", "varying": "v", "struct": "S"})
 		cols.merge({"uniform": NeonTheme.INFO, "varying": NeonTheme.TEXT, "struct": NeonTheme.PINK})
-		syms = MorpheasShader.outline(d.edit.text).map(func(x): x["cls"] = ""; return x)
+		syms = MorpheasShader.outline(d.text()).map(func(x): x["cls"] = ""; return x)
 	for m in syms:
 		var n := str(m["name"])
 		if f != "" and not n.to_lower().contains(f):
@@ -856,7 +905,7 @@ static func _escape(s: String) -> String:
 
 
 func _search_lit() -> void:
-	var c := edit()
+	var c: CodeEdit = doc().made if doc() != null else null   # (none made: nothing to light)
 	if c == null:
 		return
 	var plain := _find_bar.visible and not _regex.button_pressed and _find.text != ""
@@ -964,7 +1013,12 @@ func set_errors(path: String, errors: Array) -> void:
 	if not docs.has(path):
 		return
 	var d: Doc = docs[path]
-	var c := d.edit
+	if d.made == null:   # (no editor yet: marked in it when it's made)
+		d.errors = errors
+		if path == current:
+			_show_errors()
+		return
+	var c := d.made
 	for e in d.errors:
 		var l := int(e[0]) - 1
 		if l >= 0 and l < c.get_line_count():
@@ -1009,13 +1063,13 @@ func _breakpoint_toggled(path: String, line: int) -> void:
 
 ## The breakpoints of `path`: their lines (1-based).
 func breakpoints_of(path: String) -> Array:
-	if not docs.has(path):
+	if not docs.has(path) or (docs[path] as Doc).made == null:
 		return []
 	return Array((docs[path] as Doc).edit.get_breakpointed_lines()).map(func(l): return int(l) + 1)
 
 
 func set_breakpoint(path: String, line: int, on: bool) -> void:
-	if not docs.has(path):
+	if not docs.has(path) or (not on and (docs[path] as Doc).made == null):
 		return
 	var c := (docs[path] as Doc).edit
 	if line >= 1 and line <= c.get_line_count():
@@ -1025,8 +1079,9 @@ func set_breakpoint(path: String, line: int, on: bool) -> void:
 ## The paused line (1-based; 0: none) lit in `path`.
 func set_executing(path: String, line: int) -> void:
 	for p in docs:
-		var c := (docs[p] as Doc).edit
-		c.clear_executing_lines()
+		var c := (docs[p] as Doc).made
+		if c != null:
+			c.clear_executing_lines()
 	if line > 0 and docs.has(path):
 		if path != current:
 			show_file(path)

@@ -180,7 +180,7 @@ static func _fittings(m: EmpireKit.Mesher, deck: Dictionary, rng: RandomNumberGe
 	for k in 3:
 		var f := float(k - 1)
 		var sb := Basis(Vector3.UP, -0.25 * f) * tilt
-		m.panel(Vector3(f * 0.3, dy + 0.975, cz + 0.04), sb * Vector3(0.12, 0, 0), sb * Vector3(0, 0, 0.16), EmpireKit.SCREEN, sb * Vector3.UP)
+		m.panel(Vector3(f * 0.3, dy + 0.975, cz + 0.04), sb * Vector3(0.12, 0, 0), sb * Vector3(0, 0, 0.16), EmpireKit.SCREEN, sb * Vector3.UP, EmpireKit.scr(EmpireKit.SCR.RADAR))
 	m.tone = EmpireKit.LAMP_BLUE
 	m.boxat(Vector3(0.84, 0.025, 0.03), Vector3(0, dy + 0.88, cz + 0.2), EmpireKit.LAMP)
 	m.tone = 0.0

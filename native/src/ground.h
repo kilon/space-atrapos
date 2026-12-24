@@ -1,7 +1,6 @@
 #pragma once
 #include "gd.h"
 
-inline void *operator new(size_t, void *p) noexcept { return p; }   // (placement: no C++ library)
 
 // Lists by cell, looked up by the cell's number (planet_water.gd's dictionaries).
 struct Cells {
@@ -25,17 +24,22 @@ struct Water {
 	List<int32_t> rid, lc_l;
 	List<float> hw, lvl, reach, lc_b, lk_level, lk_depth, lk_bmax;
 	Cells rivers, lakes;
-	Dep *dep = nullptr;
+	Dep *dep = nullptr, *spd = nullptr;   // (its depths, its speeds: changed where the roads ford it)
 
 	void setup(const GDExtensionConstVariantPtr *a);
-	void set_dep(GDExtensionConstVariantPtr v);
+	static void set(Dep *&to, GDExtensionConstVariantPtr v);
 	void drop();
 	double carve(V3 d, double h) const;
 	double wet(V3 d) const;
 	bool covered(V3 d) const;
+	bool by(V3 d) const { int key = qkey(d, hm); return rivers.find(key) || lakes.find(key); }   // (near_water)
+	double level(V3 d, double wet_x) const;
+	int crossing(V3 d) const;
+	bool river(V3 d, double *o) const;   // (river_at: its first point, how far along, how far across)
+	V3 lake(V3 d) const { return lake_field(d, qkey(d, lhm)); }
+	static int qkey(V3 d, int m);
 
 private:
-	static int qkey(V3 d, int m);
 	V3 lake_field(V3 d, int key) const;
 	double lake_ground(int li, double m, double J, double h) const;
 	int near(V3 p, int key, int *idx, float *dd) const;
@@ -74,6 +78,8 @@ struct Ground {
 	double crag(V3 d, double h) const;
 	double height(V3 d, int how) const;
 	bool cleared(V3 d) const;
+	void nine(V3 d, V3 t1, double r, double *o) const;   // (cosmos_town.gd: the ground round a site - lowest, highest, summed)
+	double wet_along(V3 a, V3 b, double L, int64_t n, double stop) const;   // (its water_between)
 	void patch(const GDExtensionConstVariantPtr *in, GDExtensionVariantPtr ret) const;
 
 private:

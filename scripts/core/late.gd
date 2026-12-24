@@ -6,6 +6,7 @@ extends RefCounted
 ## RULE: no script of scripts/core, scripts/sim or the title's names a class of scripts/world (tests/test_late.gd).
 ## They come in on a thread behind the title (begin); wait() before what needs them all. No class name: preload it.
 
+const STEPS := preload("res://scripts/core/load_steps.gd")
 const PATHS := {
 	"Cosmos": "res://scripts/world/space/cosmos.gd",
 	"CosmosGame": "res://scripts/world/game/cosmos_game.gd",
@@ -35,7 +36,7 @@ const ORDER := ["res://scripts/world/models/cosmos_warm.gd",
 	"res://scripts/sim/player_data.gd", "res://scripts/sim/missions.gd",
 	"res://scenes/world/cosmos.tscn", "res://scenes/ui/hud.tscn", "res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn",
 	"res://scripts/sim/megaships.gd", "res://scripts/world/space/megaship.gd", "res://scripts/world/space/mega_city.gd",
-	"res://scripts/world/space/mega_fleet.gd"]
+	"res://scripts/world/space/mega_fleet.gd", "res://scripts/world/late_more.gd"]
 
 
 ## The class `n` (loaded now if it isn't in yet: the whole world's code, seconds - the title waits for ready() first).
@@ -113,7 +114,42 @@ static func wait(now := false) -> void:
 	while not ready():
 		if not Engine.has_meta("late_hold"):
 			begin()
+		if now:   # (the load itself waiting - not the title's art, waiting beside it)
+			_tell()
 		await tree.process_frame
+	if STEPS.kind != "" and not _known.is_empty():
+		STEPS.keep_count("scripts", _in.size())
+
+
+## (A loading screen up) How many of the world's scripts are in, and the last one: they show in the resource cache as they
+## compile. Of how many: as many as the last time (not every script in the folder is the game's to load).
+static var _known: Array = []   # the world's scripts not in yet
+static var _in := {}
+static var _told := 0
+
+static func _tell() -> void:
+	if STEPS.kind == "" or Time.get_ticks_msec() - _told < 80:
+		return
+	_told = Time.get_ticks_msec()
+	if _known.is_empty() and _in.is_empty():
+		_scripts("res://scripts/world", _known)
+	var newest := ""
+	for i in range(_known.size() - 1, -1, -1):
+		if ResourceLoader.has_cached(_known[i]):
+			newest = _known[i]
+			_in[newest] = true
+			_known.remove_at(i)
+	var n := _in.size()
+	STEPS.note("code", n, maxi(STEPS.kept_count("scripts", 210), n + 1), newest.get_file().get_basename().trim_prefix("cosmos_").replace("_", " "))
+
+
+static func _scripts(dir: String, out: Array) -> void:
+	for f in DirAccess.get_files_at(dir):
+		f = f.trim_suffix(".remap").replace(".gdc", ".gd")   # (as an exported game has them)
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		_scripts(dir.path_join(d), out)
 
 
 ## (The title) Nothing compiled till it's up and answering.

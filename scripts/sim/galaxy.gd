@@ -680,6 +680,12 @@ var _rng := RandomNumberGenerator.new()
 var prepared := false
 var _populating_later := false
 const ASYNC_BUDGET_US := 4000
+const STEPS := preload("res://scripts/core/load_steps.gd")   # (the loading screen's steps)
+
+## A frame's share of making a galaxy: most of it under the loading screen (nothing else to do there).
+static func _async_us() -> int:
+	return 14000 if STEPS.kind != "" else ASYNC_BUDGET_US
+
 ## `warm_later`: the economy's warm-up (60 rounds of trade, the stations'
 ## prices noted) left running in the background after the game starts - no
 ## waiting for it (a new game from the title: it was ~12 s of a loading screen).
@@ -687,50 +693,75 @@ func new_game_async(progress := Callable(), warm_later := false) -> void:
 	active = false   # (the simulation waits until it's all there)
 	_new_game_begin(true, false, false, false)   # (the map, the goods' plan, the stations' stocks, the traders and the economy below, a little a frame)
 	await get_tree().process_frame
-	await _generate_async(ASYNC_BUDGET_US)
+	STEPS.note("galaxy", 0, 0, "%d systems" % SYSTEMS.size())
+	await _generate_async(_async_us())
 	await get_tree().process_frame
+	STEPS.note("galaxy", 0, 0, "the goods they trade")
 	_plan_goods()
 	await get_tree().process_frame
 	var t0 := Time.get_ticks_usec()
+	STEPS.note("galaxy", 0, 0, "%d stations' stores" % stations.size())
 	for sid in stations:
 		_stock_goods(stations[sid])
-		if Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:
+		if Time.get_ticks_usec() - t0 > _async_us():
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
 	price_cache = {}
 	sell_sum = {}
 	sell_n = {}
 	var ports := _trader_ports()   # (once for all of them: each trader scanning every station twice was 14 ms - a new game's 2400 took 35 s)
+	STEPS.note("galaxy", 0, 0, "%d traders" % TRADER_TARGET)
 	for i in TRADER_TARGET:
 		_spawn_trader(_trader_port(ports))
-		if Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:
+		if Time.get_ticks_usec() - t0 > _async_us():
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
+	STEPS.note("galaxy", 0, 0, "the people aboard")
 	_populating_later = true   # (its people a little a frame, below)
 	if warm_later:
 		_new_game_end(true, true)   # (running now; prices noted as the warm-up finishes)
 		_populating_later = false
-		await People.populate_async(ASYNC_BUDGET_US)
+		await People.populate_async(_async_us())
 		prepared = true
 		_warm_up_economy()   # (not waited for)
 		return
 	var ids := stations.keys()
 	for i in ids.size():
 		_economy_ticks_station(ids[i], 60)
-		if Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:
+		if Time.get_ticks_usec() - t0 > _async_us():
 			if progress.is_valid():
 				progress.call(float(i) / ids.size())
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
 	for sid in ids:
 		_note_prices(sid)
-		if Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:
+		if Time.get_ticks_usec() - t0 > _async_us():
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
 	_new_game_end(true, true)
 	_populating_later = false
-	await People.populate_async(ASYNC_BUDGET_US)
+	await People.populate_async(_async_us())
 	prepared = true
+
+
+## The galaxy a save's is laid over, made a little a frame before the save is (load_save_data then takes it as it is):
+## under the loading screen, while the world's code is still coming in. Not with a game still running beneath it.
+func base_async() -> void:
+	active = false
+	_new_game_begin(true, false, false, false)
+	await _generate_async(_async_us())
+	_plan_goods()
+	await get_tree().process_frame
+	var t0 := Time.get_ticks_usec()
+	for sid in stations:
+		_stock_goods(stations[sid])
+		if Time.get_ticks_usec() - t0 > _async_us():
+			await get_tree().process_frame
+			t0 = Time.get_ticks_usec()
+	price_cache = {}
+	sell_sum = {}
+	sell_n = {}
+	set_meta("base", true)
 
 
 ## A new game's economy warmed up a little a frame while it's played (new_game_async's warm_later).
@@ -780,6 +811,7 @@ func new_game(announce := true, map_only := false) -> void:
 ## `plan`: the goods planned here too (new_game_async: in a frame of its own).
 func _new_game_begin(map_only: bool, stock := true, plan := true, gen := true) -> void:
 	prepared = false
+	remove_meta("base")
 	_rng.seed = 7
 	time = 0.0
 	route = []
@@ -2973,7 +3005,9 @@ func get_save_data() -> Dictionary:
 
 func load_save_data(d: Dictionary) -> void:
 	if d.has("stocks") and d.has("traders"):   # (the economy's warm-up skipped: its stocks and traders are the save's -
-		_new_game_begin(false)                 # 60 ticks, 2.7 s of a frame, all overwritten below; and not
+		if not has_meta("base"):               # (base_async: made already)
+			_new_game_begin(false)             # 60 ticks, 2.7 s of a frame, all overwritten below; and not
+		remove_meta("base")
 		Fleets.reset()                         # _new_game_end: its prices and people are made again below)
 	else:
 		new_game(false)

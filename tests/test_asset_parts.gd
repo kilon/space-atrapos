@@ -169,6 +169,7 @@ func test_parts_tab_and_context() -> void:
 	m.panels.restore_all()
 	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 600)
 	check(m.parts != null and m.parts.browser != null, "a Parts tab")
+	m.parts.browser.set_adapters(m.adapters)   # (else listed when it's looked at)
 	check(m.parts.browser.count() >= 6, "the ship's parts in it (%d)" % m.parts.browser.count())
 	m.select("ship", {}, EMP)
 	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty() and m.prop_script != null, 900)

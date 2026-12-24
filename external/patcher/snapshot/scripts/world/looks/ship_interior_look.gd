@@ -61,6 +61,7 @@ const SILL := 0.6                         # (the glazed bridge's walls: this hig
 ## the fabricator and the refinery in the engine room.
 const TERMINALS := [["Star Map", 2, Vector3(3.3, DECK, -11.2)], ["Inventory", 0, Vector3(4.7, 0, -1.0)],
 	["Fabricator", "fabricator", Vector3(4.7, 0, 10.8)], ["Refinery", "refinery", Vector3(4.7, 0, 14.6)]]
+const DISPLAYS := {"Star Map": EmpireKit.SCR.STAR_MAP, "Fabricator": EmpireKit.SCR.WORKSHOP, "Refinery": EmpireKit.SCR.FLOWS}   # (what each console shows)
 const HOLO := Vector3(3.3, UP, -11.2)    # (the star map's globe, on its pedestal)
 ## The boarding bay (the aft room, an airlock): its inner door - [z, half width, height] - in a wall across the
 ## way from the engine room; what stands in the rooms (walked round): [x0, z0, x1, z1, deck] - the bay's lockers and
@@ -443,7 +444,7 @@ static func hatch_passage(m: EmpireKit.Mesher, cut: Array) -> void:
 		m.boxat(Vector3(0.2, 0.02, z1 - z0 - 0.1), Vector3(x, y0 + 0.01, zm), EmpireKit.HAZARD)
 	m.boxat(Vector3(d - 0.3, 0.04, 0.3), Vector3(xm, y1 - 0.02, zm), EmpireKit.LAMP)
 	m.boxat(Vector3(0.06, 0.4, 0.26), Vector3(xi - 0.03, y0 + 1.3, z0 - 0.45), EmpireKit.IRON)   # (its controls, in the hold beside it - out from the wall)
-	m.panel(Vector3(xi - 0.075, y0 + 1.34, z0 - 0.45), Vector3(0, 0, 0.09), Vector3(0, -0.12, 0), EmpireKit.SCREEN, Vector3(-1, 0, 0))
+	m.panel(Vector3(xi - 0.075, y0 + 1.34, z0 - 0.45), Vector3(0, 0, 0.09), Vector3(0, -0.12, 0), EmpireKit.SCREEN, Vector3(-1, 0, 0), EmpireKit.scr(EmpireKit.SCR.RADAR))
 	m.tone = EmpireKit.LAMP_RED
 	m.boxat(Vector3(0.04, 0.08, 0.5), Vector3(xi - 0.02, y1 + 0.12, zm), EmpireKit.LAMP)   # (a warning light over it)
 	m.tone = 0.0
@@ -607,7 +608,7 @@ static func lift_platform_made(w: float, d: float, side: float) -> ArrayMesh:
 			m.cyl(a + Vector3(0, y, 0), b + Vector3(0, y, 0), 0.03, 0.03, EmpireKit.STEEL, 6)
 		m.cyl(a, a + Vector3(0, 1.05, 0), 0.035, 0.035, EmpireKit.STEEL, 6)
 		m.cyl(b, b + Vector3(0, 1.05, 0), 0.035, 0.035, EmpireKit.STEEL, 6)
-	m.panel(Vector3(back + side * 0.04, 1.0, 0), Vector3(0, 0, 0.12), Vector3(0, -0.1, 0), EmpireKit.SCREEN, Vector3(side, 0, 0))
+	m.panel(Vector3(back + side * 0.04, 1.0, 0), Vector3(0, 0, 0.12), Vector3(0, -0.1, 0), EmpireKit.SCREEN, Vector3(side, 0, 0), EmpireKit.scr(EmpireKit.SCR.RADAR))
 	return m.commit()
 
 
@@ -668,7 +669,7 @@ static func lift_shaft(m: EmpireKit.Mesher, lf: Array, top: float) -> void:
 		m.boxat(Vector3(0.2, 0.02, z1 - z0), Vector3(ox + side * 0.12, y + 0.011, (z0 + z1) * 0.5), EmpireKit.HAZARD)
 		var pz := z0 - 0.18
 		m.boxat(Vector3(0.06, 0.4, 0.26), Vector3(ox + side * 0.04, y + 1.3, pz), EmpireKit.IRON)
-		m.panel(Vector3(ox + side * 0.085, y + 1.34, pz), Vector3(0, 0, 0.09), Vector3(0, -0.12, 0), EmpireKit.SCREEN, Vector3(side, 0, 0))
+		m.panel(Vector3(ox + side * 0.085, y + 1.34, pz), Vector3(0, 0, 0.09), Vector3(0, -0.12, 0), EmpireKit.SCREEN, Vector3(side, 0, 0), EmpireKit.scr(EmpireKit.SCR.RADAR))
 		m.tone = EmpireKit.LAMP_GREEN
 		m.boxat(Vector3(0.03, 0.05, 0.05), Vector3(ox + side * 0.075, y + 1.16, pz), EmpireKit.LAMP)
 		m.tone = 0.0
@@ -952,7 +953,7 @@ static func _shell(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 						for kd in nd:
 							var sx := (kd - (nd - 1) * 0.5) * (hw * 1.7 / nd)
 							var at := Vector3(sx, fl + SILL + 0.055, e[0] + 0.17)
-							m.panel(at, Vector3(0.11, 0, 0), Vector3(0, -0.03, 0.08), EmpireKit.SCREEN, Vector3(0, 0.94, 0.35))
+							m.panel(at, Vector3(0.11, 0, 0), Vector3(0, -0.03, 0.08), EmpireKit.SCREEN, Vector3(0, 0.94, 0.35), EmpireKit.scr(EmpireKit.SCR.SYSTEMS))
 							for bx in [-1.0, 1.0]:   # (its bezel: the display sunk between)
 								m.boxat(Vector3(0.03, 0.08, 0.22), at + Vector3(bx * 0.135, 0.0, 0.0), EmpireKit.IRON)
 							m.box(Vector3(0.3, 0.08, 0.03), Transform3D(Basis.IDENTITY, at + Vector3(0, 0.02, -0.11)), EmpireKit.IRON)
@@ -1067,7 +1068,7 @@ static func _chair(m: EmpireKit.Mesher, at: Vector3, k: float, crest := false) -
 		s.call(Vector3(0.2, 0.42, 0.8), Vector3(sx * 0.56, 0.76, 0.0), EmpireKit.STEEL, 0.0, 0.06)
 		s.call(Vector3(0.24, 0.09, 0.9), Vector3(sx * 0.56, 1.02, -0.05), EmpireKit.LEATHER, 0.0, 0.035)
 		m.boxat(Vector3(0.012, 0.03, 0.6) * k, at + Vector3(sx * 0.665, 0.84, 0.0) * k, EmpireKit.LAMP)   # (a lit line down each arm)
-		m.panel(at + Vector3(sx * 0.56, 1.075, -0.3) * k, Vector3(0.065 * k, 0, 0), Vector3(0, -0.015, 0.085) * k, EmpireKit.SCREEN, Vector3(0, 1, 0.18))   # (small, tilted to the seat)
+		m.panel(at + Vector3(sx * 0.56, 1.075, -0.3) * k, Vector3(0.065 * k, 0, 0), Vector3(0, -0.015, 0.085) * k, EmpireKit.SCREEN, Vector3(0, 1, 0.18), EmpireKit.scr(EmpireKit.SCR.RADAR))   # (small, tilted to the seat)
 		s.call(Vector3(0.16, 0.94, 0.24), Vector3(sx * 0.39, 1.28, 0.42), EmpireKit.CLOTH, 0.12, 0.06)    # (the back's bolsters)
 	for q in 3:   # (the back: three pads)
 		var y := 0.97 + q * 0.3
@@ -1127,13 +1128,15 @@ static func _plant(m: EmpireKit.Mesher, at: Vector3, s := 1.0) -> void:
 
 
 ## A console against a wall (`side`: which wall), its screen tilted to you.
-static func _console(m: EmpireKit.Mesher, at: Vector3, side: float) -> void:
+static func _console(m: EmpireKit.Mesher, at: Vector3, side: float, what := EmpireKit.SCR.SYSTEMS) -> void:
 	m.boxat(Vector3(0.7, 1.05, 1.5), at + Vector3(side * 0.1, 0.525, 0), EmpireKit.STEEL)
 	m.boxat(Vector3(0.72, 0.06, 1.52), at + Vector3(side * 0.1, 1.06, 0), EmpireKit.IRON)
 	m.boxat(Vector3(0.06, 0.06, 1.3), at + Vector3(side * -0.26, 0.2, 0), EmpireKit.LAMP)
-	var scr := at + Vector3(side * -0.05, 1.5, 0)
-	m.boxat(Vector3(0.12, 0.85, 1.4), scr + Vector3(side * 0.08, 0, 0), EmpireKit.IRON)
-	m.panel(scr + Vector3(side * 0.01, 0, 0), Vector3(0, 0, 0.62), Vector3(side * 0.08, -0.38, 0), EmpireKit.SCREEN, Vector3(-side, 0.2, 0))
+	var n := Vector3(-side, 0.22, 0).normalized()   # (its display and the casing behind lean back together)
+	var u := Vector3(side * 0.22, 1.0, 0).normalized()
+	var scr := at + Vector3(side * -0.02, 1.52, 0)
+	m.box(Vector3(0.1, 0.92, 1.4), Transform3D(Basis(n, u, n.cross(u)), scr - n * 0.055), EmpireKit.IRON)
+	m.panel(scr + n * 0.004, Vector3(0, 0, 0.65), u * -0.42, EmpireKit.SCREEN, n, EmpireKit.scr(what))
 
 
 static func _banner(m: EmpireKit.Mesher, at: Vector3, facing: Vector3, w := 0.75, h := 1.3) -> void:
@@ -1178,7 +1181,8 @@ static func _bridge(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 		for i in nsc:
 			xs.append(lerpf(-3.6, 3.6, (i + 0.5) / nsc) if nsc == 1 else lerpf(-3.6, 3.6, float(i) / (nsc - 1)))
 	for x: float in xs:
-		m.panel(place(lay, Vector3(x, UP + 0.89, -19.3)), Vector3(minf(0.42, 1.7 / nsc), 0, 0), Vector3(0, -0.05, 0.24), EmpireKit.SCREEN, Vector3(0, 0.95, 0.3))
+		var what: int = [EmpireKit.SCR.SYSTEMS, EmpireKit.SCR.STAR_MAP, EmpireKit.SCR.FLOWS][xs.find(x) % 3]
+		m.panel(place(lay, Vector3(x, UP + 0.89, -19.3)), Vector3(minf(0.42, 1.7 / nsc), 0, 0), Vector3(0, -0.05, 0.24), EmpireKit.SCREEN, Vector3(0, 0.95, 0.3), EmpireKit.scr(what))
 	var seats: Array = [-2.6, 2.6]
 	var cs := int(v["crew_seats"])
 	if cs != 2:
@@ -1200,13 +1204,15 @@ static func _bridge(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 	var hs := float(v["holo_size"])
 	m.cyl(holo, holo + Vector3(0, 0.9 * hs, 0), 0.7 * hs, 0.5 * hs, EmpireKit.STEEL, 20)
 	m.cyl(holo + Vector3(0, 0.9 * hs, 0), holo + Vector3(0, 0.98 * hs, 0), 0.62 * hs, 0.62 * hs, EmpireKit.LAMP, 20)
+	m.tone = EmpireKit.scr(EmpireKit.SCR.RADAR)
 	m.disc(holo + Vector3(0, 0.985 * hs, 0), Vector3.UP, Vector3.FORWARD, 0.55 * hs, EmpireKit.SCREEN, 24)
+	m.tone = EmpireKit.LAMP_OWN
 	# The other terminals.
 	for t in TERMINALS:
 		if t[0] == "Star Map" or float(t[2].y) < DECK * 0.5 or float(t[2].z) > -9.0:
 			continue
 		_mark(m, lay, str(t[0]).to_snake_case())
-		_console(m, place(lay, t[2] + Vector3(0, FLOOR, 0)), signf(t[2].x))
+		_console(m, place(lay, t[2] + Vector3(0, FLOOR, 0)), signf(t[2].x), DISPLAYS.get(t[0], EmpireKit.SCR.SYSTEMS))
 	# The floor's medallion; the runner into the quarters.
 	if float(v["medallion"]) > 0.0:
 		_mark(m, lay, "medallion")
@@ -1289,7 +1295,7 @@ static func _captain(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 		for k in 3:
 			m.boxat(Vector3(0.4, 0.02, 0.2), dk + Vector3(sx * 0.65, 0.18 + k * 0.22, 0.37), EmpireKit.GOLD)
 	m.boxat(Vector3(0.9, 0.55, 0.05), dk + Vector3(0, 1.15, -0.25), EmpireKit.IRON)
-	m.panel(dk + Vector3(0, 1.15, -0.215), Vector3(0.4, 0, 0), Vector3(0, -0.23, 0), EmpireKit.SCREEN, Vector3(0, 0, 1))
+	m.panel(dk + Vector3(0, 1.15, -0.215), Vector3(0.4, 0, 0), Vector3(0, -0.23, 0), EmpireKit.SCREEN, Vector3(0, 0, 1), EmpireKit.scr(EmpireKit.SCR.LOG))
 	m.cyl(dk + Vector3(0.7, 0.8, -0.2), dk + Vector3(0.7, 1.2, -0.2), 0.02, 0.02, EmpireKit.STEEL, 6)
 	m.boxat(Vector3(0.18, 0.1, 0.18), dk + Vector3(0.7, 1.24, -0.12), EmpireKit.LAMP)
 	_mark(m, lay, "captain_chair")
@@ -1761,13 +1767,7 @@ static func _container_copy(m: EmpireKit.Mesher, xf: Transform3D, seed := 0) -> 
 	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var cs: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	var us: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-	var b := xf.basis
-	for i in vs.size():
-		m.st.set_color(cs[i])
-		m.st.set_normal(b * ns[i])
-		m.st.set_uv(us[i])
-		m.st.add_vertex(xf * vs[i])
-	m.n += vs.size() / 3
+	m.copy(vs, ns, cs, us, xf, xf.basis)
 	return true
 
 
@@ -1833,7 +1833,7 @@ static func _hold(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 	for t in TERMINALS:
 		if float(t[2].y) < DECK * 0.5 and float(t[2].z) < float(ROOMS[3][3]):
 			_mark(m, lay, str(t[0]).to_snake_case())
-			_console(m, place(lay, t[2] + Vector3(0, FLOOR, 0)), signf(t[2].x))
+			_console(m, place(lay, t[2] + Vector3(0, FLOOR, 0)), signf(t[2].x), DISPLAYS.get(t[0], EmpireKit.SCR.SYSTEMS))
 	# The container area (fore, by the cargo hatch): each container's bay painted out, its rails and twist-locks; the way
 	# in from the hatch kept clear - hazard chevrons in to the spot where the ship's arm sets a container down. The
 	# containers in it are the cargo's (CosmosShipInterior.stack_cargo).
@@ -1900,7 +1900,7 @@ static func _engine(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 	for t in TERMINALS:
 		if float(t[2].y) < DECK * 0.5 and float(t[2].z) >= float(ROOMS[4][2]):
 			_mark(m, lay, str(t[0]).to_snake_case())
-			_console(m, place(lay, t[2] + Vector3(0, FLOOR, 0)), signf(t[2].x))
+			_console(m, place(lay, t[2] + Vector3(0, FLOOR, 0)), signf(t[2].x), DISPLAYS.get(t[0], EmpireKit.SCR.SYSTEMS))
 	# The reactor: a drum along the ship in its cradles, rings round it, its core seen through a window along it.
 	var a := place(lay, Vector3(-4.0, FLOOR, 9.6))
 	var b := place(lay, Vector3(-4.0, FLOOR, 16.4))
@@ -1984,7 +1984,7 @@ static func _lock(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 	# (the inner door's controls)
 	_mark(m, lay, "door_controls")
 	m.boxat(Vector3(0.36, 0.5, 0.08), Vector3(dw + 0.62, fl + 1.35, z + 0.14), EmpireKit.IRON)
-	m.panel(Vector3(dw + 0.62, fl + 1.4, z + 0.185), Vector3(-0.14, 0, 0), Vector3(0, -0.15, 0), EmpireKit.SCREEN, Vector3(0, 0, 1))
+	m.panel(Vector3(dw + 0.62, fl + 1.4, z + 0.185), Vector3(-0.14, 0, 0), Vector3(0, -0.15, 0), EmpireKit.SCREEN, Vector3(0, 0, 1), EmpireKit.scr(EmpireKit.SCR.RADAR))
 	m.tone = EmpireKit.LAMP_GREEN
 	m.boxat(Vector3(0.07, 0.07, 0.03), Vector3(dw + 0.62, fl + 1.16, z + 0.19), EmpireKit.LAMP)
 	m.tone = 0.0

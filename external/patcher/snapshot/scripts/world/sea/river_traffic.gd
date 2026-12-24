@@ -442,6 +442,11 @@ static func _sea_way(shape, a: Vector3, b: Vector3, wt = null) -> Array:
 		return (c * R + ex * v.x + ez * v.y).normalized()
 	var pa: Vector2 = to2.call(a)
 	var pb: Vector2 = to2.call(b)
+	if wt == null:
+		wt = shape.water
+	if PlanetWater._reads and shape._nat != null and (wt == null or wt._nat != null):   # (native/src/ways.cpp's sea_way: the grid, the search, the pulling straight)
+		return _laid(PlanetShape.NATIVE.make(&"AtrWays").sea_way([shape._nat.handle(), wt._nat.handle() if wt != null else 0, c, ex, ez, R, pa, pb,
+			SEA_CELL, SEA_DEPTH, SEA_ENDS, SEA_MARGIN]), to3, b)
 	var lo := Vector2(minf(pa.x, pb.x), minf(pa.y, pb.y)) - Vector2.ONE * SEA_MARGIN
 	var hi := Vector2(maxf(pa.x, pb.x), maxf(pa.y, pb.y)) + Vector2.ONE * SEA_MARGIN
 	var cs := maxf(SEA_CELL, maxf(hi.x - lo.x, hi.y - lo.y) / 280.0)   # (m: a long way's cells coarser)
@@ -538,7 +543,14 @@ static func _sea_way(shape, a: Vector3, b: Vector3, wt = null) -> Array:
 		if at < cells.size() - 1:
 			pts2.append(mid.call(cells[at]))
 	pts2.append(pb)
-	var out: Array = []   # (every ~16 m)
+	return _laid(pts2, to3, b)
+
+
+## A way's corners on its plane as unit directions, one every ~16 m ([]: none) - `to3` back onto the sphere, `b` its end.
+static func _laid(pts2: Variant, to3: Callable, b: Vector3) -> Array:
+	var out: Array = []
+	if pts2.is_empty():
+		return out
 	for i in pts2.size() - 1:
 		var p0: Vector2 = pts2[i]
 		var p1: Vector2 = pts2[i + 1]

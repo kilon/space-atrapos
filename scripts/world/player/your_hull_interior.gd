@@ -203,7 +203,7 @@ func _terminals() -> void:
 		var k := level_of(at + Vector3(0, 0.5, 0))
 		var side := signf(at.x) if absf(at.x) > 0.05 else 1.0
 		var cx := minf(absf(at.x) + 0.55, _deck_hw(k, at.z, 0.8) - 0.4) * side   # (the console against the wall, you before it)
-		ShipInteriorLook._console(m, Vector3(cx, at.y, at.z), side)
+		ShipInteriorLook._console(m, Vector3(cx, at.y, at.z), side, ShipInteriorLook.DISPLAYS.get(w[0], EmpireKit.SCR.SYSTEMS))
 		var blk := [cx - 0.45, at.z - 0.8, cx + 0.45, at.z + 0.8]
 		if k == 0:
 			blocks.append(blk)

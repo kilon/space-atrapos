@@ -54,6 +54,10 @@ const ROOM_W := 24.0            # a room's width (about)
 ## [label, the Station Menu's tab, the room it's in] (StationMenu.TABS)
 const TERMINALS := [["Market", 1, "services"], ["Outfitting", 2, "services"], ["Shipyard", 3, "services"], ["Designer", 4, "services"],
 	["Reputation", 6, "services"], ["Missions", 8, "offices"], ["Workshop", 0, "hall"], ["Salvage", 5, "stores"]]
+## Each service's display
+const DISPLAYS := {"Market": EmpireKit.SCR.MARKET, "Outfitting": EmpireKit.SCR.OUTFITTING, "Shipyard": EmpireKit.SCR.SHIPYARD, "Designer": EmpireKit.SCR.DESIGNER,
+	"Reputation": EmpireKit.SCR.REPUTATION, "Missions": EmpireKit.SCR.MISSIONS, "Workshop": EmpireKit.SCR.WORKSHOP, "Salvage": EmpireKit.SCR.SALVAGE}
+const SOFT := preload("res://scripts/world/looks/soft_form.gd")
 ## (the rooms' kinds, outward from the middle room)
 const KINDS := ["services", "bar", "offices", "lounge", "stores", "lounge", "bar", "offices", "stores", "lounge"]   # (outward from the middle)
 const ROOM_NAMES := {"services": "Services", "bar": "Bar", "offices": "Harbour office", "lounge": "Lounge", "stores": "Stores"}
@@ -108,6 +112,22 @@ class Split extends EmpireKit.Mesher:
 
 	func tri_n(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, zone: int, uv := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], g := 0.0) -> void:
 		_of().tri_n(a, b, c, na, nb, nc, zone, uv, g)
+
+	# (whole shapes sent whole: quicker)
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, zone: int, inner: Vector3, g := 0.0) -> void:
+		_of().quad(a, b, c, d, zone, inner, g)
+
+	func quad_n(a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, zone: int, g := 0.0) -> void:
+		_of().quad_n(a, b, c, d, na, nb, nc, nd, zone, g)
+
+	func box(size: Vector3, xf: Transform3D, zone: int) -> void:
+		_of().box(size, xf, zone)
+
+	func cyl(a: Vector3, b: Vector3, ra: float, rb: float, zone: int, seg := 12, caps := true, phase := 0.0) -> void:
+		_of().cyl(a, b, ra, rb, zone, seg, caps, phase)
+
+	func disc(mid: Vector3, normal: Vector3, up: Vector3, r: float, zone: int, seg := 32) -> void:
+		_of().disc(mid, normal, up, r, zone, seg)
 
 
 ## A port: its layout (plan), its mesh (make).
@@ -247,7 +267,7 @@ class Port:
 		SEC.part(m, "terminals")
 		for t in terminals:
 			_floor = base
-			_terminal(m, t[4], t[3])
+			_terminal(m, t[4], t[3], DISPLAYS.get(t[0], EmpireKit.SCR.SYSTEMS))
 		if not split:
 			mesh = m.commit()
 			if SEC.is_rec(m):
@@ -584,28 +604,78 @@ class Port:
 			_back()
 
 
-	## A terminal (`at` its foot, facing `yaw`): its pedestal, a console with keys
-	## lit, its screen tilted back, two side screens, a lamp line at its foot.
-	func _terminal(m: EmpireKit.Mesher, at: Vector3, yaw: float) -> void:
+	## A terminal (`at` its foot, facing `yaw`; `what` its service's display): a turned pedestal, a sloped deck of lit keys,
+	## and over it one display bent round you - the service's own in the middle, two smaller beside it - in a thin rounded
+	## frame, its shell's back plain, a line of light along its top.
+	func _terminal(m: EmpireKit.Mesher, at: Vector3, yaw: float, what := EmpireKit.SCR.SYSTEMS) -> void:
 		_obj("port", "terminal", at, _floor)
 		var b := Basis(Vector3.UP, yaw)
 		var p := func(v: Vector3) -> Vector3: return at + b * v
-		var f := b * Vector3(0, 0, -1)    # (towards you)
-		m.box(Vector3(1.6, 1.0, 0.8), Transform3D(b, p.call(Vector3(0, 0.5, 0))), EmpireKit.IRON)
-		m.box(Vector3(2.0, 0.12, 0.9), Transform3D(b * Basis(Vector3.RIGHT, 0.25), p.call(Vector3(0, 1.08, -0.2))), EmpireKit.STEEL)
-		m.panel(p.call(Vector3(0, 1.16, -0.25)), b * Vector3(0.8, 0, 0), b * Vector3(0, -0.05, 0.25), EmpireKit.SCREEN, f + Vector3(0, 1.5, 0), 0.5)
-		m.box(Vector3(2.2, 1.5, 0.15), Transform3D(b * Basis(Vector3.RIGHT, -0.12), p.call(Vector3(0, 2.1, 0.3))), EmpireKit.IRON)
-		m.panel(p.call(Vector3(0, 2.1, 0.21)), b * Vector3(1.0, 0, 0), b * Basis(Vector3.RIGHT, -0.12) * Vector3(0, -0.65, 0), EmpireKit.SCREEN, f, 1.0)
-		for sx in [-1.0, 1.0]:
-			var sb := b * Basis(Vector3.UP, sx * 0.45)
-			m.box(Vector3(0.9, 0.7, 0.1), Transform3D(sb, p.call(Vector3(sx * 1.45, 1.9, 0.15))), EmpireKit.IRON)
-			m.panel(p.call(Vector3(sx * 1.45, 1.9, 0.15)) + sb * Vector3(0, 0, -0.06), sb * Vector3(0.38, 0, 0), Vector3(0, -0.28, 0), EmpireKit.SCREEN, sb * Vector3(0, 0, -1), 0.0)
-		m.box(Vector3(2.4, 0.06, 0.08), Transform3D(b, p.call(Vector3(0, 0.12, -0.45))), EmpireKit.LAMP)
-		m.box(Vector3(2.4, 0.2, 0.25), Transform3D(b, p.call(Vector3(0, 2.95, 0.3))), EmpireKit.ACCENT)
+		SOFT.turned(m, p.call(Vector3(0, 0, 0.12)), [[0.0, 0.62], [0.06, 0.6], [0.12, 0.5], [0.14, 0.49], [0.5, 0.33], [0.9, 0.42], [1.04, 0.6]],
+			[EmpireKit.STEEL, EmpireKit.IRON, EmpireKit.LAMP, EmpireKit.IRON, EmpireKit.IRON, EmpireKit.STEEL])
+		var bend := func(a: float, y: float, r: float) -> Vector3:   # (`a` rad round you, `r` m out from its bend's middle)
+			return p.call(Vector3(sin(a) * r, y, -2.3 + cos(a) * r))
+		_bent(m, bend, -0.3, 0.3, [1.02, 1.95], [1.22, 2.42], EmpireKit.IRON, 0.0, 0.05)   # (the deck, its keys on it)
+		_bent(m, bend, -0.28, 0.28, [1.055, 1.99], [1.235, 2.38], EmpireKit.SCREEN, EmpireKit.scr(EmpireKit.SCR.KEYS))
+		for s: Array in [[-0.39, 0.39, 1.42, 2.74, what], [-0.73, -0.42, 1.62, 2.52, EmpireKit.SCR.LOG], [0.42, 0.73, 1.62, 2.52, EmpireKit.SCR.FLOWS]]:
+			_bent(m, bend, s[0], s[1], [s[2], 2.6], [s[3], 2.66], EmpireKit.SCREEN, EmpireKit.scr(s[4]))
+			_bent(m, bend, s[0] - 0.01, s[1] + 0.01, [float(s[2]) - 0.03, 2.62], [float(s[3]) + 0.03, 2.68], EmpireKit.IRON, 0.0, 0.07)
+			var rim: Array = []   # (its frame: a thin tube round it)
+			for k in 4:
+				rim.append(bend.call(lerpf(s[0], s[1], k / 3.0), s[2] - 0.02, 2.6))
+			for k in 4:
+				rim.append(bend.call(lerpf(s[1], s[0], k / 3.0), s[3] + 0.02, 2.66))
+			rim.append(rim[0])
+			for e in [[0, 4], [3, 5], [4, 8], [7, 9]]:
+				SOFT.tube(m, rim.slice(e[0], e[1]), 0.026, EmpireKit.STEEL, 6, 2)
+		var brow: Array = []
+		var glow: Array = []
+		for k in 5:
+			var a := lerpf(-0.41, 0.41, k / 4.0)
+			brow.append(bend.call(a, 2.87 + 0.05 * cos(a * 3.6), 2.72))
+			glow.append(bend.call(a, 2.79, 2.63))
+		SOFT.tube(m, brow, [0.03, 0.075, 0.085, 0.075, 0.03], EmpireKit.ACCENT, 8, 2)
+		SOFT.tube(m, glow, 0.014, EmpireKit.LAMP, 5, 2)
+		for sx in [-1.0, 1.0]:   # (its arms, up from the pedestal behind the displays)
+			SOFT.tube(m, [p.call(Vector3(sx * 0.22, 0.98, 0.3)), p.call(Vector3(sx * 0.4, 1.45, 0.5)), p.call(Vector3(sx * 0.6, 1.95, 0.33))], [0.06, 0.05, 0.04], EmpireKit.STEEL, 7, 2)
+			for y in [1.85, 2.25]:   # (the hinges to the one beside it)
+				SOFT.tube(m, [bend.call(sx * 0.36, y, 2.68), bend.call(sx * 0.405, y, 2.72), bend.call(sx * 0.45, y, 2.68)], 0.022, EmpireKit.STEEL, 6, 2)
 		_back()
 		var hx := absf(b.x.x) * 1.25 + absf(b.z.x) * 0.55   # (its footprint, turned)
 		var hz := absf(b.x.z) * 1.25 + absf(b.z.z) * 0.55
 		_blocks.append([at.x - hx, at.z - hz, at.x + hx, at.z + hz])
+
+
+	## A plate bent round you from angle `a0` to `a1` (`bend`: angle, height, distance -> place), from `lo` to `hi` ([height,
+	## distance] each); `thick`: its back and its edges too, that far behind.
+	func _bent(m: EmpireKit.Mesher, bend: Callable, a0: float, a1: float, lo: Array, hi: Array, zone: int, g := 0.0, thick := 0.0) -> void:
+		var n := maxi(2, int(ceilf((a1 - a0) / 0.13)))
+		var out := func(a: float, h: Array, back: float) -> Vector3: return bend.call(a, h[0], float(h[1]) + back)
+		for i in n:
+			var u0 := float(i) / n
+			var u1 := float(i + 1) / n
+			var a := lerpf(a0, a1, u0)
+			var c := lerpf(a0, a1, u1)
+			var q := [out.call(a, hi, 0.0), out.call(c, hi, 0.0), out.call(c, lo, 0.0), out.call(a, lo, 0.0)]
+			var mid: Vector3 = (q[0] + q[1] + q[2] + q[3]) * 0.25
+			var away: Vector3 = mid - (bend.call((a + c) * 0.5, (float(lo[0]) + float(hi[0])) * 0.5, 0.0) as Vector3)
+			var up: Vector3 = (q[0] as Vector3) - q[3]
+			var nrm: Vector3 = ((q[1] as Vector3) - q[0]).cross(up).normalized()
+			if nrm.dot(away) > 0.0 and absf(nrm.y) < 0.8 or absf(nrm.y) >= 0.8 and nrm.y < 0.0:
+				nrm = -nrm
+			var inner := mid - nrm   # (behind its lit side: towards you, or up)
+			m.tri(q[0], q[1], q[2], zone, inner, [Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 1)], g)
+			m.tri(q[0], q[2], q[3], zone, inner, [Vector2(u0, 0), Vector2(u1, 1), Vector2(u0, 1)], g)
+			if thick > 0.0:
+				var r := q.map(func(v: Vector3) -> Vector3: return v - nrm * thick)
+				var core := mid - nrm * thick * 0.5
+				m.quad(r[0], r[1], r[2], r[3], zone, core)
+				m.quad(q[0], q[1], r[1], r[0], zone, core)
+				m.quad(q[3], q[2], r[2], r[3], zone, core)
+				if i == 0:
+					m.quad(q[0], q[3], r[3], r[0], zone, core)
+				if i == n - 1:
+					m.quad(q[1], q[2], r[2], r[1], zone, core)
 
 
 	## A banner hung on a wall: its middle `mid`, half its width `right`, half its length `drop` (x "hall_banners":
@@ -837,7 +907,7 @@ class Port:
 			m.boxat(Vector3(1.6, 0.5, 0.03), at + Vector3(0, 0.45, 0.4), EmpireKit.WOOD)   # (its modesty panel)
 			m.boxat(Vector3(0.75, 0.46, 0.04), at + Vector3(0, 1.08, 0.25), EmpireKit.IRON)
 			m.cyl(at + Vector3(0, 0.775, 0.28), at + Vector3(0, 0.85, 0.28), 0.03, 0.03, EmpireKit.STEEL, 6)
-			m.panel(at + Vector3(0, 1.08, 0.228), Vector3(0.35, 0, 0), Vector3(0, -0.2, 0), EmpireKit.SCREEN, Vector3(0, 0, -1), float(k) * 0.25)
+			m.panel(at + Vector3(0, 1.08, 0.228), Vector3(0.35, 0, 0), Vector3(0, -0.2, 0), EmpireKit.SCREEN, Vector3(0, 0, -1), EmpireKit.scr([EmpireKit.SCR.LOG, EmpireKit.SCR.FLOWS, EmpireKit.SCR.MISSIONS, EmpireKit.SCR.SYSTEMS][k % 4]))
 			m.boxat(Vector3(0.45, 0.02, 0.16), at + Vector3(0, 0.785, -0.15), EmpireKit.IRON)   # (keys)
 			_back()
 			_chair(m, at + Vector3(0, 0, -0.75), Vector3(0, 0, 1))
@@ -847,8 +917,8 @@ class Port:
 			m.boxat(Vector3(1.0, 0.05, 0.05), Vector3(xb + 6.0 + k * 1.5, 1.6, z1 - 1.16), EmpireKit.LAMP)
 			_back()
 		_obj("port", "display", Vector3(xb + 13.0, 2.2, z0 + 0.34))
-		m.boxat(Vector3(8.0, 3.2, 0.12), Vector3(xb + 13.0, 3.8, z0 + 0.4), EmpireKit.IRON)
-		m.panel(Vector3(xb + 13.0, 3.8, z0 + 0.48), Vector3(3.8, 0, 0), Vector3(0, -1.45, 0), EmpireKit.SCREEN, Vector3(0, 0, 1), 0.75)
+		m.boxat(Vector3(8.0, 3.2, 0.4), Vector3(xb + 13.0, 3.8, z0 + 0.52), EmpireKit.IRON)   # (out past the wall's pilasters)
+		m.panel(Vector3(xb + 13.0, 3.8, z0 + 0.74), Vector3(3.8, 0, 0), Vector3(0, -1.45, 0), EmpireKit.SCREEN, Vector3(0, 0, 1), EmpireKit.scr(EmpireKit.SCR.BOARD))
 		_back()
 		_room_spots("offices", [[Vector3(xb + 13.0, 0, z0 + 3.0), PI]])
 		_plant(m, Vector3(xr - 2.0, 0, z1 - 2.0))

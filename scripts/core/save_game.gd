@@ -252,6 +252,28 @@ func read_save(slot := -1) -> Dictionary:
 	return {}
 
 
+## (Under the loading screen) Slot `slot`'s state read and parsed on a worker, then the galaxy it's laid over made -
+## all before the world's code is asked for: it compiles meanwhile, on a thread of its own.
+func read_ahead(slot: int) -> Dictionary:
+	LoadVeil.STEPS.note("save", 0, 0, slot_name(slot))
+	var out := {}
+	var task := WorkerThreadPool.add_task(func(): out["p"] = read_save(slot))
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	var st: Dictionary = (out["p"] as Dictionary).get("state", {})
+	await base_for(st)
+	return st
+
+
+func base_for(st: Dictionary) -> void:
+	var g: Dictionary = st.get("galaxy", {})
+	var on := get_tree().current_scene
+	if g.has("stocks") and g.has("traders") and not (on != null and on.has_method("get_save_data")):
+		LoadVeil.STEPS.note("save", 0, 0, "the galaxy as you left it")
+		await Galaxy.base_async()
+
+
 func saved_at(slot := -1) -> String:
 	if slot <= 0:
 		slot = latest_slot()
@@ -367,9 +389,11 @@ func load_slot(slot := -1) -> bool:
 		cw.arrive_from = ""
 	LoadVeil.change_to(GAME_SCENE, {QUICK: "Loading quicksave", AUTO: "Loading autosave", TALOS: "Back to the game", LIVE: "Back to the game - updated"}.get(slot, "Loading slot %d" % slot),
 		func(_progress):
+			LoadVeil.STEPS.note("save", 0, 0, slot_name(slot))
+			await base_for(pending)
 			await LATE.wait(true)
 			LATE.of("CosmosGame").begin_state(pending)
-			pending = {}, "Loading your save", true)
+			pending = {}, "Loading your save", true, slot)
 	return true
 
 

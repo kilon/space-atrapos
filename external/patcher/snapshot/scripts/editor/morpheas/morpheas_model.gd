@@ -412,7 +412,7 @@ func list_view(v: String) -> void:
 
 
 func fill_gens() -> void:
-	if gen_list == null:
+	if gen_list == null or m.has_meta("filling"):
 		return
 	var all := entries().filter(func(e): return gen_emp == "all" or (gen_emp == "common" and e.get("emp") == null) or (e.get("emp") != null and str(e["emp"]) == gen_emp))
 	_gen_cats_bar(all)

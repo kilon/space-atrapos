@@ -72,7 +72,7 @@ def run(mode):
     t0 = time.time()
     p = subprocess.run(["nice", "-n", "5", "godot"] + extra + ["--path", ROOT, "--position", "0,30", "--resolution", "1600x900", "--",
                         "--bot", "--mute", "--load-probe=" + mode], env=dict(os.environ, XDG_DATA_HOME=WORK),
-                       capture_output=True, text=True, timeout=300)
+                       capture_output=True, text=True, timeout=90)
     wall = time.time() - t0
     if prof:
         try:

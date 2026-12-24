@@ -125,6 +125,12 @@ static func finish(r: Dictionary, parts: Array, vals: Dictionary) -> void:
 	if parts.is_empty():
 		return
 	var joints: Array = r.get("joints", [])
+	if not _shaped(r, vals):
+		var still := {}   # (nothing reshaped - an asset opened as its code makes it: every joint where it was built, no seam
+		for jj: Array in joints:   # looked for among every vertex: 0.4 s for a ship)
+			still[str(jj[1])] = jj[2]
+		_sockets(r, joints, still)
+		return
 	var pieces := _pieces(r)
 	var ids := {}   # (the instances built: from its pieces and its joints)
 	for q in pieces:
@@ -176,7 +182,28 @@ static func finish(r: Dictionary, parts: Array, vals: Dictionary) -> void:
 		motion[id] = ops
 	for q in pieces:
 		_commit(q)
-	# (the sockets: each joint's two ends where they are now)
+	_sockets(r, joints, jat)
+
+
+## Is any part of this build reshaped by its properties? (Its parts' names alone looked at: its pieces' vertices read
+## back from the renderer were 0.75 s for a station.)
+static func _shaped(r: Dictionary, vals: Dictionary) -> bool:
+	var ids := {}
+	for sf in r.get("surfaces", []):
+		if sf is Dictionary and sf.has("part"):
+			ids[str(sf["part"])] = true
+	if r.get("node") is Node3D:
+		for mi: Node in (r["node"] as Node).find_children("*", "MeshInstance3D", true, false):
+			if mi.has_meta("asset_part"):
+				ids[str(mi.get_meta("asset_part"))] = true
+	for id: String in ids:
+		if not _generic_vals(id, vals).is_empty():
+			return true
+	return false
+
+
+## The sockets: each joint's two ends where they are now (`jat`: child id -> its joint's point).
+static func _sockets(r: Dictionary, joints: Array, jat: Dictionary) -> void:
 	var socks := {}
 	for jj: Array in joints:
 		var at: Vector3 = jat.get(str(jj[1]), jj[2])

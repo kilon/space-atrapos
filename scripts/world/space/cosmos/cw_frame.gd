@@ -175,10 +175,13 @@ func _process(delta: float) -> void:
 		_tt("towns (2 Hz)")
 		_lairs_tick()
 		_tt("lairs (2 Hz)")
+	var _towns_us := Time.get_ticks_usec()
 	for list in _towns.values():
 		for t in list:
 			if t != null and (not t.built or t.has_meta("remake")):   # (and one made again in place: CosmosTown.remake)
 				t.poll()
+				while Jobs.loading and not t.built and not t._blocks.is_empty() and Time.get_ticks_usec() - _towns_us < 12000:
+					t.poll()   # (under the loading screen: more than a block a frame)
 	_tt("towns poll")
 	_traffic_t += delta
 	_pirate_cd -= delta
@@ -194,6 +197,9 @@ func _update_lod(visit: bool) -> void:
 	var fast := ship.speed() > 60.0 and walker == null
 	CosmosPlanet.deadline_us = Time.get_ticks_usec() + (CosmosPlanet.MESH_BUDGET_US if fast else CosmosPlanet.MESH_BUDGET_SLOW_US)
 	CosmosPlanet.visit_budget_us = CosmosPlanet.VISIT_BUDGET_US if fast else CosmosPlanet.VISIT_BUDGET_SLOW_US
+	if Jobs.loading:   # (nobody playing yet: the ground as fast as it comes - 0.35 ms a frame on foot was half of a load's wait for it)
+		CosmosPlanet.deadline_us = Time.get_ticks_usec() + 8000
+		CosmosPlanet.visit_budget_us = CosmosPlanet.VISIT_BUDGET_US * 10
 	var eye := cam.global_position if cam else ship.global_position
 	var turn := int(get_meta("visit_turn", 0)) + int(visit)   # (on foot, the worlds you're not at: every fourth visit - nothing of theirs refines)
 	set_meta("visit_turn", turn)

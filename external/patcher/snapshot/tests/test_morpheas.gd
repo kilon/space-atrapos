@@ -463,9 +463,9 @@ func test_editor_features() -> void:
 	expect_errors = ["Parse Error", MorpheasCompile.SUFFIX]
 	var m := _open()
 	check(await _built(m), "built")
-	await _wait(func(): return m._index_task < 0, 600)
 	var code: MorpheasCode = m.code
-	var c: CodeEdit = code.edit()
+	var c: CodeEdit = code.edit()   # (made now; the project's index with it)
+	await _wait(func(): return m._index_task < 0, 600)
 	check(c.gutters_draw_line_numbers and c.line_folding and c.auto_brace_completion_enabled and (c.minimap_draw or m.code.size.x < MorpheasCode.MINIMAP_FROM) and c.caret_multiple and c.indent_automatic, "line numbers, folding, brackets, minimap, carets, indents")
 	# Word wrap: on by default, Alt+Z / the toggle turns it off and on again for every open file.
 	check(c.wrap_mode == TextEdit.LINE_WRAPPING_BOUNDARY and c.indent_wrapped_lines, "word wrap on, wrapped lines indented")

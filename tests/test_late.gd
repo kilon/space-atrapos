@@ -2,7 +2,7 @@ extends TestCase
 ## The start stays quick (scripts/core/late.gd): what the title stands on - the autoloads, the menu, its loading screens -
 ## never names the 3D world's classes, for naming one compiles all of it (6 MB of script) before the title can show.
 
-const TITLE := ["scripts/ui/main_menu.gd", "scripts/ui/boot_veil.gd", "scripts/ui/load_backdrop.gd", "scripts/ui/title_work.gd",
+const TITLE := ["scripts/ui/main_menu.gd", "scripts/ui/boot_veil.gd", "scripts/ui/load_backdrop.gd", "scripts/ui/boot.gd", "scripts/ui/load_screen.gd", "scripts/ui/title_work.gd",
 	"scripts/ui/title_progress.gd", "scripts/ui/starfield.gd"]
 const FILES_MAX := 100   # (76 when written)
 

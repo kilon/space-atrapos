@@ -228,7 +228,8 @@ static func _instance(r: Dictionary, want: String) -> String:
 
 ## (Morpheas's frame) Parts made: put in.
 func poll() -> void:
-	if browser and is_instance_valid(browser) and (m.adapters as Array).size() != _listed:
+	# (listed when the tab's looked at: it loads every asset's script - over a second the first time Talos opened)
+	if browser and is_instance_valid(browser) and (m.adapters as Array).size() != _listed and browser.is_visible_in_tree():
 		_listed = (m.adapters as Array).size()
 		browser.set_adapters(m.adapters)
 	for j: Dictionary in _jobs.duplicate():

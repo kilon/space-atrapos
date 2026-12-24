@@ -128,7 +128,9 @@ func _draw_cage(n: MeshInstance3D) -> void:
 	var view = ed.view
 	var o := eco_of(n)
 	var wp := world_points(n)
-	var facing := _facing(n, wp)
+	var occ := occlude_on() or _xray()   # (the cage as lines in the view's world - drawn by the GPU; see-through in the wireframe mode)
+	var facing := _facing(n, wp) if not occ else {}   # (then only the picked is drawn here: nothing asks which faces it's on)
+	var nat := _shape(n, o)
 	var s := sel_of(n)
 	var sp := {}
 	for i in sel_points(n):
@@ -145,7 +147,15 @@ func _draw_cage(n: MeshInstance3D) -> void:
 		behind[i] = 1 if view.behind(wp[i]) else 0
 		if behind[i] == 0:
 			scr[i] = view.project(wp[i])
-	for fi in (s["f"] as PackedInt32Array):
+	if nat != null and not (s["f"] as PackedInt32Array).is_empty():
+		var t2: PackedVector2Array = nat.fill([_shape_cam()[0], s["f"], 6])
+		if not t2.is_empty():
+			var idx := PackedInt32Array(range(t2.size()))
+			var cols := PackedColorArray()
+			cols.resize(t2.size())
+			cols.fill(CagePrefs.face_tint())
+			RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), idx, t2, cols)
+	for fi in (s["f"] as PackedInt32Array if nat == null else PackedInt32Array()):
 		if fi >= ECO.all_faces(o):
 			continue
 		var tint: Color = CagePrefs.face_tint()   # (Settings > Editor)
@@ -179,19 +189,18 @@ func _draw_cage(n: MeshInstance3D) -> void:
 	for k in (s["e"] as Array):
 		sel_e[k] = true
 	var g := n.global_transform
-	var occ := occlude_on() or _xray()   # (the cage as lines in the view's world - drawn by the GPU; see-through in the wireframe mode)
 	if occ:
 		_occ_build(n, o, wp, sel_e, sp, g)
-	var polys: Dictionary = edge_polys(n, o, wp, g)   # (cached: the 3D overlay above asked the same)
-	for k: Vector2i in ECO.edges(o):
+	var polys: Dictionary = edge_polys(n, o, wp, g) if not occ or not sel_e.is_empty() or not sp.is_empty() else {}   # (cached)
+	var ec: Color = CagePrefs.value("edge_color")
+	var ew := float(CagePrefs.value("edge_width"))
+	for k: Vector2i in (ECO.edges(o) if not polys.is_empty() else []):
 		if behind[k.x] == 1 or behind[k.y] == 1:
 			continue
 		var lit := sel_e.has(k) or (sp.has(k.x) and sp.has(k.y))
 		if occ and not lit:
 			continue   # (drawn in the view, hidden behind the geometry - _occ_build)
-		var ec: Color = CagePrefs.value("edge_color")
 		var col := SEL_COL if lit else (ec if front.is_empty() or front.has(k) else Color(ec, 0.18))
-		var ew := float(CagePrefs.value("edge_width"))
 		var w := maxf(2.5, ew + 1.3) if lit else maxf(1.2, ew)
 		var r: Variant = (o["e"] as Dictionary).get(k)
 		if r == null:
@@ -294,6 +303,62 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 		mi.name = nm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
+	var got := _occ_lines(n, o, wp, sel_e, sp, g, cam, xr, strip, ew, px_world, show_pts)
+	var lines: PackedVector3Array = got[0]
+	var ln: PackedVector3Array = got[1]
+	var lc := PackedColorArray()
+	lc.resize(lines.size())
+	lc.fill(ecol)
+	var am := ArrayMesh.new()
+	if not lines.is_empty():
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = lines
+		a[Mesh.ARRAY_NORMAL] = ln
+		a[Mesh.ARRAY_COLOR] = lc
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES if strip else Mesh.PRIMITIVE_LINES, a)
+		var lm := _occ_mat(false, xr)
+		am.surface_set_material(am.get_surface_count() - 1, lm)
+	if show_pts:
+		var pts: PackedVector3Array = got[2]
+		var pn: PackedVector3Array = got[3]
+		var pc := PackedColorArray()
+		pc.resize(pts.size())
+		pc.fill(CagePrefs.value("vertex_color"))
+		if not pts.is_empty():
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = pts
+			a[Mesh.ARRAY_NORMAL] = pn
+			a[Mesh.ARRAY_COLOR] = pc
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
+			var pm := _occ_mat(true, xr)
+			am.surface_set_material(am.get_surface_count() - 1, pm)
+	mi.mesh = am
+	mi.set_meta("key", key)
+	mi.set_meta("cage_key", cage_key)
+	mi.set_meta("built", Time.get_ticks_msec())
+	mi.visible = n.is_visible_in_tree()
+	if ed.view:
+		ed.view.request()
+
+
+## What _occ_build draws, worked out: [the lines (`strip`: strips facing the camera at `cam`), their normals, the points, their
+## normals] - by the native library when it's there (AtrShape's lines, step for step).
+func _occ_lines(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e: Dictionary, sp: Dictionary, g: Transform3D, cam: Vector3,
+		xr: bool, strip: bool, ew: float, px_world: float, show_pts: bool) -> Array:
+	var nat := _shape(n, o)
+	if nat != null:
+		var picked := PackedInt32Array()
+		for k: Vector2i in sel_e:
+			picked.append(k.x)
+			picked.append(k.y)
+		var on := PackedByteArray()
+		on.resize(wp.size())
+		for i in sp:
+			if int(i) < wp.size():
+				on[int(i)] = 1
+		return nat.lines([cam, xr, picked, on, strip, ew, px_world, show_pts])
 	# each point's normal (its quads' normals summed) and the lift off the surface: a hair of the object's size
 	var nrm := PackedVector3Array()
 	nrm.resize(wp.size())
@@ -325,24 +390,22 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 	var lift := clampf(box.get_longest_axis_size() * 0.0003, 0.0003, 0.003)   # (a hair: on the surface to the eye, over it to the depth test)
 	var lines := PackedVector3Array()
 	var ln := PackedVector3Array()
-	var lc := PackedColorArray()
 	var polys := edge_polys(n, o, wp, g)
 	for k: Vector2i in ECO.edges(o):
 		if sel_e.has(k) or (sp.has(k.x) and sp.has(k.y)):
 			continue
-		var r: Variant = (o["e"] as Dictionary).get(k)
-		var pts: PackedVector3Array = polys[k]
+		var line: PackedVector3Array = polys[k]
 		var na := nrm[k.x]
 		var nb := nrm[k.y]
 		var mid := (wp[k.x] + wp[k.y]) * 0.5
 		if not xr and not efront.has(k) and (na + nb).normalized().dot((cam - mid).normalized()) < -0.02:
 			continue   # (every face it's on faces away: the far side, hidden even where nothing covers it)
-		var last := maxi(1, pts.size() - 1)
-		for i in pts.size() - 1:
+		var last := maxi(1, line.size() - 1)
+		for i in line.size() - 1:
 			var n0 := na.lerp(nb, float(i) / last).normalized()
 			var n1 := na.lerp(nb, float(i + 1) / last).normalized()
-			var p0 := pts[i] + n0 * lift
-			var p1 := pts[i + 1] + n1 * lift
+			var p0 := line[i] + n0 * lift
+			var p1 := line[i + 1] + n1 * lift
 			if strip:
 				var d := p1 - p0
 				var s0 := d.cross(cam - p0).normalized() * (ew * 0.5 * px_world * cam.distance_to(p0))
@@ -350,49 +413,18 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 				for q in [p0 - s0, p0 + s0, p1 + s1, p0 - s0, p1 + s1, p1 - s1]:
 					lines.append(q)
 					ln.append(n0)
-					lc.append(ecol)
 				continue
 			lines.append(p0)
 			lines.append(p1)
 			ln.append(n0)
 			ln.append(n1)
-			lc.append(ecol)
-			lc.append(ecol)
-	var am := ArrayMesh.new()
-	if not lines.is_empty():
-		var a := []
-		a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = lines
-		a[Mesh.ARRAY_NORMAL] = ln
-		a[Mesh.ARRAY_COLOR] = lc
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES if strip else Mesh.PRIMITIVE_LINES, a)
-		var lm := _occ_mat(false, xr)
-		am.surface_set_material(am.get_surface_count() - 1, lm)
-	if show_pts:
-		var pts := PackedVector3Array()
-		var pn := PackedVector3Array()
-		var pc := PackedColorArray()
-		for i in wp.size():
-			if not sp.has(i) and (xr or pfront[i] == 1 or nrm[i].dot((cam - wp[i]).normalized()) >= -0.02):
-				pts.append(wp[i] + nrm[i] * lift)
-				pn.append(nrm[i])
-				pc.append(CagePrefs.value("vertex_color"))
-		if not pts.is_empty():
-			var a := []
-			a.resize(Mesh.ARRAY_MAX)
-			a[Mesh.ARRAY_VERTEX] = pts
-			a[Mesh.ARRAY_NORMAL] = pn
-			a[Mesh.ARRAY_COLOR] = pc
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
-			var pm := _occ_mat(true, xr)
-			am.surface_set_material(am.get_surface_count() - 1, pm)
-	mi.mesh = am
-	mi.set_meta("key", key)
-	mi.set_meta("cage_key", cage_key)
-	mi.set_meta("built", Time.get_ticks_msec())
-	mi.visible = n.is_visible_in_tree()
-	if ed.view:
-		ed.view.request()
+	var pts := PackedVector3Array()
+	var pn := PackedVector3Array()
+	for i in (wp.size() if show_pts else 0):
+		if not sp.has(i) and (xr or pfront[i] == 1 or nrm[i].dot((cam - wp[i]).normalized()) >= -0.02):
+			pts.append(wp[i] + nrm[i] * lift)
+			pn.append(nrm[i])
+	return [lines, ln, pts, pn]
 
 
 ## The overlay's material: unshaded, its vertex colours, depth-tested (a points' one: the Vertex size setting).

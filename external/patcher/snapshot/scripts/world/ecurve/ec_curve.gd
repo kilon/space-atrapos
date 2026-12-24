@@ -43,6 +43,27 @@ static func reversed(e: Dictionary) -> Dictionary:
 	return {"k": int(e.get("k", LINE)), "c": c, "s": int(e.get("s", 0))}
 
 
+## Object `o`'s edge records in flat lists, as the native library takes them (AUTO ones with their handles worked out):
+## [points (x, y an edge), kinds, where each one's controls start (and the end), the controls]; `only`: these edges.
+static func packed(o: Dictionary, only: Variant = null) -> Array:
+	var E: Dictionary = o.get("e", {})
+	var ek := PackedInt32Array()
+	var kd := PackedInt32Array()
+	var at := PackedInt32Array()
+	var cs := PackedVector3Array()
+	for k: Vector2i in (E if only == null else only):
+		var r: Dictionary = E[k]
+		if int(r.get("s", 0)) & AUTO:
+			r = of(o, k.x, k.y)
+		ek.append(k.x)
+		ek.append(k.y)
+		kd.append(int(r.get("k", LINE)))
+		at.append(cs.size())
+		cs.append_array(r.get("c", PackedVector3Array()))
+	at.append(cs.size())
+	return [ek, kd, at, cs]
+
+
 # --- Bezier spans -----------------------------------------------------------------------------------
 
 ## A Bezier edge's spans: [[p0, p1, p2, p3]...] (a path with too few controls: none).

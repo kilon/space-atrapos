@@ -187,7 +187,7 @@ static func _console(m: EmpireKit.Mesher, at: Vector3, w := 0.9) -> void:
 	for k in 3:
 		var f := float(k - 1)
 		var sb := Basis(Vector3.UP, -0.25 * f) * tilt
-		m.panel(Vector3(at.x + f * w * 0.33, dy + 0.975, cz + 0.04), sb * Vector3(0.12, 0, 0), sb * Vector3(0, 0, 0.16), EmpireKit.SCREEN, sb * Vector3.UP)
+		m.panel(Vector3(at.x + f * w * 0.33, dy + 0.975, cz + 0.04), sb * Vector3(0.12, 0, 0), sb * Vector3(0, 0, 0.16), EmpireKit.SCREEN, sb * Vector3.UP, EmpireKit.scr(EmpireKit.SCR.RADAR))
 	m.tone = EmpireKit.LAMP_BLUE
 	m.boxat(Vector3(w - 0.06, 0.025, 0.03), Vector3(at.x, dy + 0.88, cz + 0.2), EmpireKit.LAMP)
 	m.tone = 0.0

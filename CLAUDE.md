@@ -65,6 +65,9 @@ write new memories there** (external/claude/README.md: linking it so it loads by
 
 - `scripts/core/` - engine-level services, mostly autoloads: Settings, SaveGame, Keybinds, Sfx/Music/Voice,
   ProcArt (art loading), LiveLink, LoadVeil.
+  The loading screen (start, new game, saves): load_steps.gd (the steps; whoever does the work calls `STEPS.note(id, done,
+  total, what)`) drawn by scripts/ui/load_screen.gd; the start is scenes/ui/boot.tscn; its splash is made by tools/boot_splash.gd
+  (again when the screen's look changes). A world script only ever load()ed by path goes in scripts/world/late_more.gd.
 - `scripts/sim/` - the game's rules and data, no visuals: Galaxy (the simulation: systems, stations,
   economy, traders, empires, HOME_ORBITS), PlayerData, Items/Gear/Hardpoints/Shipyard/ShipDesigns/Tech/
   Upgrades/Industry/Mining, Missions, QuestData, PlanetGen/StarGen (looks), Skills, Stamina.
@@ -104,7 +107,11 @@ write new memories there** (external/claude/README.md: linking it so it loads by
   go into git), loaded by scripts/core/native.gd. Ported: the ground (AtrGround, AtrWater: planet_shape.gd, planet_water.gd,
   cosmos_planet.gd's patches), the mesh simplifier (AtrSimplify: lod_morph.gd), the
   markets' warm-up (AtrEconomy: galaxy.gd), where plants stand (AtrPlants: flora_lods.gd, cosmos_planet.gd's near field), the ECurve
-  mesher (AtrMesher: ec_mesher.gd); AtrMemory gives freed memory back (memory_back.gd). The scripts stay as the fallback and the
+  mesher (AtrMesher: ec_mesher.gd), Talos's heavy work on cages (AtrCage: morpheas_exact.gd's economise, the curved edges' samples;
+  AtrShape: ct_pick.gd / ct_view.gd - picking and the cage's lines; AtrTopo: ec_object.gd's adj, edit_mesh.gd's derive),
+  the models' construction kits (AtrFaces, AtrSkin: empire_kit.gd's Mesher, ship_kit.gd, ship_armour.gd; AtrBlend: skin_blend.gd; AtrTown:
+  cosmos_town.gd's Builder; AtrPictures: flora_lods.gd), ways and waters (AtrWays: cosmos_roads.gd, planet_water.gd's flood,
+  cosmos_hull_grid.gd, waters_look.gd's lakes, river_traffic.gd's sea ways, lod_kit.gd's welding; AtrSea: sea_routes.gd); AtrMemory gives freed memory back (memory_back.gd). The scripts stay as the fallback and the
   reference: **a formula changed in one is changed in both** (tests/test_native_*.gd compare them to the last bit);
   `ATRAPOS_NATIVE=0` runs without it. A rebuilt library needs the game restarted.
 - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc

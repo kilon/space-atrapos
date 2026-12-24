@@ -311,6 +311,22 @@ static func _lake(w: PlanetWater, li: int, stop: Array = [false], P: Dictionary 
 	var t2 := c.cross(t1)
 	var n := clampi(int(reach * 2.0 / (4.5 * float(P.get("lake_grid", 1.0)))), 8, 170)
 	var sp := reach * 2.0 / n
+	if PlanetWater._reads and w._nat != null and (shape == null or shape._nat != null):   # (native/src/ways.cpp's lake: all of what's below)
+		var g: Array = [] if stop[0] else PlanetShape.NATIVE.make(&"AtrWays").lake([w._nat.handle(), shape._nat.handle() if shape != null else 0, li, c, R, t1, t2,
+			reach, n, lv, shore, flat, OVER_LO])
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		if g.is_empty():
+			g = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedInt32Array()]
+		var cc := PackedColorArray()
+		cc.resize((g[0] as PackedVector3Array).size())
+		cc.fill(lc)
+		a[Mesh.ARRAY_VERTEX] = g[0]
+		a[Mesh.ARRAY_NORMAL] = g[1]
+		a[Mesh.ARRAY_COLOR] = cc
+		a[Mesh.ARRAY_TEX_UV] = g[2]
+		a[Mesh.ARRAY_INDEX] = g[3]
+		return a
 	var G := n + 1
 	var m := PackedFloat32Array()
 	m.resize(G * G)

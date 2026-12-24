@@ -336,3 +336,28 @@ func test_registry_safe_on_workers() -> void:
 	for i in 16:
 		check(out[i] is Dictionary and out[i] == out[0], "worker %d saw the same registry" % i)
 	check(int(out[0][ids[0]][0]) == MAT.number_of(ids[0]), "and the same numbers as the main thread")
+
+
+## Workers asking for numbers and definitions while the table is filled again and again: no crash (2026-12-24: one now and
+## then in a pirate camp - the table's rows read by workers as the main thread put more in).
+func test_table_filled_while_workers_ask() -> void:
+	var ids: PackedStringArray = MAT.all_ids()
+	MAT.table()
+	var stop := [false]
+	var asked := []
+	asked.resize(6)
+	asked.fill(0)
+	var t := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		while not stop[0]:
+			for id in ids:
+				MAT.number_of(id)
+			if i == 0:
+				MAT._rebuild()
+			asked[i] += 1, 6, 6, true)
+	for k in 12:
+		MAT._rebuild()
+		await tree.process_frame
+	stop[0] = true
+	WorkerThreadPool.wait_for_group_task_completion(t)
+	check(asked.min() > 0 or OS.get_processor_count() < 7, "every worker asked (%s)" % str(asked))
+	check(MAT._written.size() >= ids.size(), "every row in the table (%d of %d)" % [MAT._written.size(), ids.size()])

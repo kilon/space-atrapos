@@ -387,8 +387,8 @@ static func merge_points(o: Dictionary, to: Dictionary) -> void:
 ## The ring of quads across edge `e` (a Vector2i: a -> b): walked through each quad's opposite side both ways, to an
 ## open rim or round to the start. {dir: {edge key: Vector2i - the edge as the ring runs it}, faces: {face: its side
 ## entered}}. The edges' directions agree: a cut at share t from each edge's start is one straight loop.
-static func ring(o: Dictionary, e: Vector2i) -> Dictionary:
-	var ef: Dictionary = ECO.adj(o)["edge_faces"]
+static func ring(o: Dictionary, e: Vector2i, kept: Variant = null) -> Dictionary:
+	var ef: Dictionary = kept if kept is Dictionary else ECO.adj(o)["edge_faces"]
 	var f: PackedInt32Array = o["f"]
 	var nq := ECO.face_count(o)
 	var dir := {ECO.ekey(e.x, e.y): e}
@@ -417,12 +417,13 @@ static func ring(o: Dictionary, e: Vector2i) -> Dictionary:
 ## The ring across edge `e` cut at the shares `ts` (ascending, each in (0, 1), measured from each ring edge's start):
 ## every quad of the ring split into ts.size() + 1 (the cut edges keep their shape - split, not straightened; the new
 ## edges across the quads are lines). {pts: {old edge key: PackedInt32Array - its points from the ring's start side},
-## dir, faces}; {} - no such edge.
-static func cut_ring(o: Dictionary, e: Vector2i, ts: PackedFloat32Array) -> Dictionary:
-	var ef: Dictionary = ECO.adj(o)["edge_faces"]
+## dir, faces}; {} - no such edge. `kept` (many cuts one after the other - an object of quads alone): the caller's own copy
+## of the edges' faces (ECO.adj's edge_faces, duplicated), used and kept up to date - only the ring's own faces looked at.
+static func cut_ring(o: Dictionary, e: Vector2i, ts: PackedFloat32Array, kept: Variant = null) -> Dictionary:
+	var ef: Dictionary = kept if kept is Dictionary else ECO.adj(o)["edge_faces"]
 	if not ef.has(ECO.ekey(e.x, e.y)) or ts.is_empty():
 		return {}
-	var rg := ring(o, e)
+	var rg := ring(o, e, kept)
 	var dir: Dictionary = rg["dir"]
 	var faces: Dictionary = rg["faces"]
 	var pts := {}
@@ -472,6 +473,9 @@ static func cut_ring(o: Dictionary, e: Vector2i, ts: PackedFloat32Array) -> Dict
 		var A: PackedInt32Array = along.call(a, b)
 		var D: PackedInt32Array = along.call(dd, c)
 		var slot := (o["fm"] as PackedInt32Array)[fi]
+		if kept is Dictionary:
+			_sides_of(ef, [a, b, c, dd], fi, false)
+			_sides_of(ef, [A[0], A[1], D[1], D[0]], fi, true)
 		var first := [A[0], A[1], D[1], D[0]]
 		for i in 4:
 			f[fi * 4 + (s + i) % 4] = first[i]
@@ -479,8 +483,29 @@ static func cut_ring(o: Dictionary, e: Vector2i, ts: PackedFloat32Array) -> Dict
 		for i in range(1, n + 1):
 			var nf := ECO.add_face(o, A[i], A[i + 1], D[i + 1], D[i], slot)
 			K._copy_fa(o, fi, nf)
+			if kept is Dictionary:
+				_sides_of(ef, [A[i], A[i + 1], D[i + 1], D[i]], nf, true)
 	ngon_split_edges(o, pts)   # (an n-gon on a cut edge gains the new points as corners: no T-junction)
 	return {"pts": pts, "dir": dir, "faces": faces}
+
+
+## Face `fi` (corners `c`) added to its edges' lists in `ef` ({edge: faces}, each in the faces' order as ECO.adj has them) or
+## taken out - the lists replaced, never changed in place (they may be the shared adjacency's).
+static func _sides_of(ef: Dictionary, c: Array, fi: int, on: bool) -> void:
+	for s in c.size():
+		var k := ECO.ekey(c[s], c[(s + 1) % c.size()])
+		var l: PackedInt32Array = (ef.get(k, PackedInt32Array()) as PackedInt32Array).duplicate()
+		if on:
+			l.insert(l.bsearch(fi), fi)
+			ef[k] = l
+			continue
+		var at := l.find(fi)
+		if at >= 0:
+			l.remove_at(at)
+		if l.is_empty():
+			ef.erase(k)
+		else:
+			ef[k] = l
 
 
 ## Every n-gon with a side in `pts` ({edge key: PackedInt32Array - its points end to end, either way}) given those

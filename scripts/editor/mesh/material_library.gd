@@ -38,6 +38,7 @@ var pending := {}
 ## Textures by res path (pictures picked this session, and those read).
 static var _tex := {}
 static var _sphere: Array = []
+const CHARACTERS := preload("res://scripts/world/models/android/characters.gd")
 
 
 ## Reads the library: the characters' materials, the presets, yours (the mod's changes over the game's).
@@ -97,7 +98,7 @@ func _add_mine(k: String, e: Dictionary) -> void:
 ## game's code) - the outline ink left out.
 func _load_characters() -> void:
 	for who: String in Stage3D.characters():
-		var table: Dictionary = Stage3D.info(who).get("materials", {})
+		var table: Dictionary = (Stage3D._infos[who] if Stage3D._infos.has(who) else CHARACTERS.facts_only(who)).get("materials", {})
 		for nm in table:
 			var row: Dictionary = table[nm]
 			if str(row.get("kind", "")) == "ink" or str(nm).contains("Ink"):

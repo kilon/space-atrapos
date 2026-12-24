@@ -363,6 +363,34 @@ static func keep(id: String, m: ArrayMesh, hide: Array = []) -> void:
 		_meshes[key] = m
 
 
+## (Loading) Your own body merged on a worker while the world's set up (230 ms of a frame as you were set down):
+## [task, [mesh, hide]...] - body_in takes them, waiting if it must.
+static func body_ahead() -> Array:
+	var todo: Array = []
+	for hide: Array in [[], ["gear:rifle"]]:
+		if not _meshes.has("player" + ("|" + ",".join(hide) if not hide.is_empty() else "")):
+			todo.append([null, hide])
+	if todo.is_empty() or not Stage3D.has_model("player"):
+		return []
+	var ps := Stage3D._scene("player")
+	Stage3D.info("player")   # (read here, on the main thread; its gear's too)
+	gear_materials("player")
+	for g in Stage3D.info("player").get("gear", []):
+		Stage3D.info(str(g))
+		Stage3D.gear_scene(str(g))
+	return [Jobs.add(func():
+		for t in todo:
+			t[0] = premerge(ps, "player", t[1]), true, "your body"), todo]
+
+
+static func body_in(ahead: Array) -> void:
+	if ahead.is_empty():
+		return
+	Jobs.wait(ahead[0])
+	for t in ahead[1]:
+		keep("player", t[0], t[1])
+
+
 ## (Loading) `id`'s variants with parts hidden (`hides`: each a list of prefixes - a person's weapons)
 ## merged on a worker, as merged() would make them in play - the first armed android out in a town was
 ## a frame of 20 ms. Only the variants its model has parts for (hides_in); awaitable.
@@ -455,10 +483,17 @@ static func _merge(id: String, src: Mesh, hide: Array, off_bones := {}) -> Array
 		bones.append_array(a[Mesh.ARRAY_BONES])
 		weights.append_array(a[Mesh.ARRAY_WEIGHTS])
 		var slot := 1.0 if nm.begins_with("AUT_Armor") else (2.0 if nm.begins_with("AUT_Red") else (3.0 if nm.begins_with("AUT_Glow") else 0.0))
-		for k in vs.size():
-			cols.append(col)
-			custom.append_array([look["metal"], look["rough"], emit, slot])
-			rest.append_array([vs[k].x, vs[k].y, vs[k].z])
+		# (whole arrays at once, not a vertex at a time)
+		var pc := PackedColorArray()
+		pc.resize(vs.size())
+		pc.fill(col)
+		cols.append_array(pc)
+		var four := PackedFloat32Array([look["metal"], look["rough"], emit, slot])
+		while four.size() < vs.size() * 4:
+			four.append_array(four)
+		four.resize(vs.size() * 4)
+		custom.append_array(four)
+		rest.append_array(vs.to_byte_array().to_float32_array())
 		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		if not off_bones.is_empty() and vs.size() > 0:
 			var bs: PackedInt32Array = a[Mesh.ARRAY_BONES]
@@ -473,8 +508,13 @@ static func _merge(id: String, src: Mesh, hide: Array, off_bones := {}) -> Array
 				if not off_bones.has(bs[v + best]):
 					idx.append_array([ix[t] + base, ix[t + 1] + base, ix[t + 2] + base])
 			continue
-		for k in ix:
-			idx.append(k + base)
+		if base == 0:
+			idx.append_array(ix)
+			continue
+		var at0 := idx.size()
+		idx.append_array(ix)
+		for k in range(at0, idx.size()):
+			idx[k] += base
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts

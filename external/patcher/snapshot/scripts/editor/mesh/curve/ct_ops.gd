@@ -20,7 +20,15 @@ const PRIM_KIND := {"cylinder": "tube", "prism": "tube", "cone": "tube"}
 func action_ok(when: String) -> bool:
 	if ed == null or ed.model == null:
 		return false
-	var U: GDScript = load(OPS + "op_util.gd")
+	if ec_edit and when in ["faces", "edges", "points", "edges_any", "points_any"]:   # (asked by every button after every change: worked out once a selection)
+		var sig := hash(edit_nodes().map(func(n): return [n.get_instance_id(), sel_of(n), eco_of(n).get("f"), eco_of(n).get("ngc")]))
+		var kept: Dictionary = get_meta("action_ok") if has_meta("action_ok") else {}
+		if int(kept.get("sig", 0)) != sig:
+			kept = {"sig": sig}
+			set_meta("action_ok", kept)
+		if not kept.has(when):
+			kept[when] = _picked_any(when)
+		return kept[when]
 	match when:
 		"always":
 			return true
@@ -49,21 +57,28 @@ func action_ok(when: String) -> bool:
 			return ec_edit and not edit_nodes().is_empty()
 		"knife":   # (an ECurve object's Edit mode, or a mesh object's - the mesh editor's knife)
 			return (ec_edit and not edit_nodes().is_empty()) or (str(ed.get("mode")) == "edit" and ed.get("em") != null)
-		"faces":
-			return ec_edit and edit_nodes().any(func(n): return not (U.faces_of(eco_of(n), sel_of(n)) as PackedInt32Array).is_empty())
-		"edges":
-			return ec_edit and edit_nodes().any(func(n): return not (U.edges_of(eco_of(n), sel_of(n)) as Array).is_empty())
-		"points":
-			return ec_edit and edit_nodes().any(func(n): return not sel_points(n).is_empty())
-		"edges_any":   # (edges, or a face's sides, or the edges between picked vertices)
-			return ec_edit and edit_nodes().any(func(n): return not (U.edges_touched(eco_of(n), sel_of(n)) as Array).is_empty())
-		"points_any":   # (vertices, or an edge's ends, or a face's corners)
-			return ec_edit and edit_nodes().any(func(n): return not (U.points_of(eco_of(n), sel_of(n)) as PackedInt32Array).is_empty())
 		"any":
 			return has_selection() if ec_edit else not selected_ecos().is_empty()
 		"mirrored":
 			var ns := edit_nodes() if ec_edit else selected_ecos()
 			return ns.any(func(n): return int(eco_of(n).get("mirror", 0)) != 0)
+	return false
+
+
+## Edit mode's selection has something for an action on `when` (action_ok's: faces, edges, points...).
+func _picked_any(when: String) -> bool:
+	var U: GDScript = load(OPS + "op_util.gd")
+	match when:
+		"faces":
+			return edit_nodes().any(func(n): return not (U.faces_of(eco_of(n), sel_of(n)) as PackedInt32Array).is_empty())
+		"edges":
+			return edit_nodes().any(func(n): return not (U.edges_of(eco_of(n), sel_of(n)) as Array).is_empty())
+		"points":
+			return edit_nodes().any(func(n): return not sel_points(n).is_empty())
+		"edges_any":   # (edges, or a face's sides, or the edges between picked vertices)
+			return edit_nodes().any(func(n): return not (U.edges_touched(eco_of(n), sel_of(n)) as Array).is_empty())
+		"points_any":   # (vertices, or an edge's ends, or a face's corners)
+			return edit_nodes().any(func(n): return not (U.points_of(eco_of(n), sel_of(n)) as PackedInt32Array).is_empty())
 	return false
 
 

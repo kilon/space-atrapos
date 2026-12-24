@@ -8,10 +8,32 @@ extends RefCounted
 ##     other's where both are plain, alpha 1), j (optional: given back, how near a join each point is, 0 .. 1 - where a skin's
 ##     texture must be the same on both)}...]: v, n and c rewritten. Any thread. No class_name (loaded by path - live code).
 ## The other part's surface near a point is told from its own vertices: planes on them weighed by nearness (no grid, no
-## engine query - a worker's few thousand points).
+## engine query - a worker's few thousand points). The heavy parts are the native code's
+## where it's there (AtrBlend, native/src/blend.cpp: the same to the last bit - tests/test_native_blend.gd).
+
+const NATIVE := preload("res://scripts/core/native.gd")
+static var native := true   # (false: the scripts' own - the test compares them)
+
+
+static func _nat() -> RefCounted:
+	return NATIVE.make(&"AtrBlend") if native else null
 
 
 static func run(parts: Array) -> void:
+	var nat := _nat()
+	if nat:
+		var got: Array = nat.run(parts.map(func(p: Dictionary) -> Array: return [p["v"], p["n"], float(p["k"]), PackedColorArray(p.get("c", PackedColorArray()))]))
+		for a in parts.size():
+			if got[a] == null:
+				continue
+			parts[a]["v"] = got[a][0]
+			parts[a]["n"] = got[a][1]
+			if parts[a].has("c"):
+				parts[a]["c"] = got[a][2]
+			parts[a]["in"] = got[a][4]
+			if parts[a].has("j"):
+				parts[a]["j"] = got[a][3]
+		return
 	var boxes: Array = []
 	for p: Dictionary in parts:
 		var b := AABB()
@@ -180,6 +202,14 @@ static func _off(p: Vector3, bv: PackedVector3Array, bn: PackedVector3Array, eps
 ## it alike (no gaps) - `times` over. -> for each part its new points, [each the two it lies between]...: [[a, b]...] and "idx".
 const FINE := 0.55   # (of the reach: no edge longer than this in a join)
 static func refine(parts: Array, times := 2) -> Array:
+	var nat := _nat()
+	if nat:
+		return (nat.refine(parts.map(func(p: Dictionary) -> Array: return [p["v"], p["n"], float(p["k"]), p["idx"]]), times, FINE) as Array).map(func(e: Array) -> Dictionary:
+			var two: PackedInt32Array = e[0]
+			var ends: Array = []
+			for i in range(0, two.size(), 2):
+				ends.append([two[i], two[i + 1]])
+			return {"born": ends, "idx": e[1]})
 	var boxes: Array = []
 	for p: Dictionary in parts:
 		var v: PackedVector3Array = p["v"]
@@ -488,6 +518,9 @@ static func _pieces(v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt
 ## within `reach` and faces about the same way, whichever piece it's on: {one PackedVector3Array a part}. What paints a
 ## skin by the way it faces (a back's colour, a pale belly, the lie of its hairs) takes this, so its edges run on over a join.
 static func facing(parts: Array, reach: float) -> Array:
+	var nat := _nat()
+	if nat:
+		return nat.facing(parts.map(func(p: Dictionary) -> Array: return [p["v"], p["n"], p.get("in", PackedByteArray())]), reach)
 	var cell := maxf(reach * 0.6, 1e-4)
 	var bins := {}   # (a place's skin, by the side it faces: [the way, where, how many])
 	for p: Dictionary in parts:

@@ -14,6 +14,20 @@ extends RefCounted
 ## station's; `glass`; `zone_mat` for other builders' meshes). Builds are
 ## plain data: worker threads make them.
 
+## What a SCREEN shows: a picture of assets/textures/screens.png (tools/screen_sheet.gd), by the vertex colour's green channel
+## (a panel's `g`) or its blue one (a Mesher's `tone` while a disc or a box is added). 0: plain lit glass, still water.
+enum SCR { NONE, MARKET, OUTFITTING, SHIPYARD, DESIGNER, REPUTATION, MISSIONS, WORKSHOP, SALVAGE, FLOWS, LOG, STAR_MAP, KEYS, BOARD, RADAR, SYSTEMS }
+
+static func scr(what: int) -> float:
+	return what / 15.0
+
+
+## The displays' sheet, given to the shader itself (every material's).
+static func screens_on(s: Shader) -> void:
+	if s.get_default_texture_parameter("screens") == null:
+		s.set_default_texture_parameter("screens", load("res://assets/textures/screens.png"))
+
+
 enum { MAIN, ACCENT, IRON, STEEL, LAMP, SCREEN, ROUNDEL, BANNER, LEATHER, CLOTH, LEAVES, HAZARD, FRIEZE, GOLD, ACCENT2, WOOD }
 
 ## A lamp's colour (a Mesher's `tone` while its faces are added - the vertex colour's blue): the empire's own,
@@ -26,6 +40,7 @@ const LAMP_WHITE := 0.75
 const LAMP_BLUE := 1.0
 
 const SHADER := preload("res://shaders/world/empire.gdshader")
+const NATIVE := preload("res://scripts/core/native.gd")
 ## An empire's look: its colours (main, accent, second accent, iron, steel,
 ## gold, lamps), its emblem and frieze (the shader's numbers) and their
 ## colours (ground, ink), how worn its paint is, masonry (blocks) or veined
@@ -612,6 +627,7 @@ static func cut_mat(base: ShaderMaterial) -> ShaderMaterial:
 	if _cut_shader == null:
 		_cut_shader = Shader.new()
 		_cut_shader.code = SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTAWAY")
+		screens_on(_cut_shader)
 	var m := base.duplicate() as ShaderMaterial
 	m.shader = _cut_shader
 	_cut_mats[base] = m
@@ -632,6 +648,7 @@ static func mat(kind := "hull", empire := "minoa") -> ShaderMaterial:
 static func make_mat(kind := "hull", empire := "minoa", P := {}) -> ShaderMaterial:
 	var L := look(empire)
 	var m := ShaderMaterial.new()
+	screens_on(SHADER)
 	m.shader = SHADER
 	m.set_shader_parameter("noise_tex", Cosmos.noise_ready())
 	for k in [["cream", "main"], ["red", "accent"], ["accent2", "accent2"], ["iron", "iron"], ["steel", "steel"], ["gold", "gold"],
@@ -746,13 +763,20 @@ static func holo() -> StandardMaterial3D:
 	return m
 
 
-## Faces gathered for one mesh.
+## Faces gathered for one mesh. (Gathered by the native code - AtrFaces, native/src/faces.cpp, the same to the last bit -
+## where it's there; a class made of this one draws through these, as it overrides them.)
 class Mesher:
-	var st := SurfaceTool.new()
+	var st: RefCounted = null   # (a SurfaceTool, or AtrFaces - used the same way)
+	var fa: RefCounted = null   # (AtrFaces, or null)
 	var n := 0
 
 	func _init() -> void:
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		if (get_script() as Script).get_base_script() == null:
+			fa = NATIVE.make(&"AtrFaces")
+		st = fa
+		if fa == null:
+			st = SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var tone := 0.0   # (the blue channel of what's added next: a lamp's colour - EmpireKit.LAMP_*)
 
@@ -761,6 +785,9 @@ class Mesher:
 
 	## A triangle facing away from `inner` (a point inside the part).
 	func tri(a: Vector3, b: Vector3, c: Vector3, zone: int, inner: Vector3, uv := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], g := 0.0) -> void:
+		if fa:
+			n += fa.tri(a, b, c, zone, inner, uv[0], uv[1], uv[2], g, tone)
+			return
 		var nrm := (b - a).cross(c - a)
 		if nrm.length_squared() < 1e-12:
 			return
@@ -782,6 +809,9 @@ class Mesher:
 
 	## A triangle with its own normals at its corners (a smooth skin): facing the way they point.
 	func tri_n(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, zone: int, uv := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], g := 0.0) -> void:
+		if fa:
+			n += fa.tri_n(a, b, c, na, nb, nc, zone, uv[0], uv[1], uv[2], g, tone)
+			return
 		var nrm := (b - a).cross(c - a)
 		if nrm.length_squared() < 1e-12:
 			return
@@ -801,17 +831,26 @@ class Mesher:
 		n += 1
 
 	func quad_n(a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, zone: int, g := 0.0) -> void:
+		if fa:
+			n += fa.quad_n(a, b, c, d, na, nb, nc, nd, zone, g, tone)
+			return
 		var u := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 		tri_n(a, b, c, na, nb, nc, zone, [u[0], u[1], u[2]], g)
 		tri_n(a, c, d, na, nc, nd, zone, [u[0], u[2], u[3]], g)
 
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, zone: int, inner: Vector3, g := 0.0) -> void:
+		if fa:
+			n += fa.quad(a, b, c, d, zone, inner, g, tone)
+			return
 		var u := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 		tri(a, b, c, zone, inner, [u[0], u[1], u[2]], g)
 		tri(a, c, d, zone, inner, [u[0], u[2], u[3]], g)
 
 	## A raised plate on a face: the quad a b c d (on the face), lifted `h` off it, its edges closed.
 	func plate(a: Vector3, b: Vector3, c: Vector3, d: Vector3, h: float, zone: int, inner: Vector3) -> void:
+		if fa:
+			n += fa.plate(a, b, c, d, h, zone, inner, tone)
+			return
 		var nrm := (b - a).cross(d - a).normalized()
 		if nrm.dot((a + c) * 0.5 - inner) < 0.0:
 			nrm = -nrm
@@ -834,6 +873,9 @@ class Mesher:
 
 	## A box (`size` full) placed by `xf`.
 	func box(size: Vector3, xf: Transform3D, zone: int) -> void:
+		if fa:
+			n += fa.box(size, xf, zone, tone)
+			return
 		var h := size * 0.5
 		var p := []
 		for i in 8:
@@ -847,6 +889,9 @@ class Mesher:
 
 	## A flat panel (a decal, a screen, a banner): its middle, half extents along `right` and `down`.
 	func panel(mid: Vector3, right: Vector3, down: Vector3, zone: int, facing: Vector3, g := 0.0) -> void:
+		if fa:
+			n += fa.panel(mid, right, down, zone, facing, g, tone)
+			return
 		var a := mid - right - down
 		var b := mid + right - down
 		var c := mid + right + down
@@ -857,6 +902,9 @@ class Mesher:
 
 	## A disc (a roundel): UV across it 0..1.
 	func disc(mid: Vector3, normal: Vector3, up: Vector3, r: float, zone: int, seg := 32) -> void:
+		if fa:
+			n += fa.disc(mid, normal, up, r, zone, seg, tone)
+			return
 		var right := up.cross(normal).normalized() * r
 		var u2 := normal.cross(right).normalized() * r
 		for i in seg:
@@ -869,6 +917,9 @@ class Mesher:
 	## A cylinder between `a` and `b` (radii ra, rb), `caps` closed; `phase` turns it on its axis (rad: where its
 	## edges fall).
 	func cyl(a: Vector3, b: Vector3, ra: float, rb: float, zone: int, seg := 12, caps := true, phase := 0.0) -> void:
+		if fa:
+			n += fa.cyl(a, b, ra, rb, zone, seg, caps, phase, tone)
+			return
 		if a.distance_squared_to(b) < 1e-8:
 			return
 		var ax := (b - a).normalized()
@@ -984,8 +1035,26 @@ class Mesher:
 			var b: Vector3 = p3[(i + 1) % pts.size()]
 			quad(a - up, b - up, b + up, a + up, edge, mid)
 
+	## A mesh's arrays (triangles, not indexed) placed by `xf` with the rest: their normals turned by `turn` (made one long: `unit`).
+	func copy(vs: PackedVector3Array, ns: PackedVector3Array, cs: PackedColorArray, us: PackedVector2Array, xf: Transform3D, turn: Basis, unit := false) -> void:
+		if fa:
+			n += fa.copy(vs, ns, cs, us, xf, Transform3D(turn, Vector3.ZERO), unit)
+			return
+		for i in vs.size():
+			st.set_color(cs[i])
+			st.set_normal((turn * ns[i]).normalized() if unit else turn * ns[i])
+			st.set_uv(us[i] if i < us.size() else Vector2.ZERO)
+			st.add_vertex(xf * vs[i])
+		n += vs.size() / 3
+
 	func commit() -> ArrayMesh:
-		return st.commit()
+		if fa == null:
+			return st.commit()
+		var m := ArrayMesh.new()
+		var a := arrays()
+		if a[Mesh.ARRAY_VERTEX] != null:
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		return m
 
 	func arrays() -> Array:
 		return st.commit_to_arrays()

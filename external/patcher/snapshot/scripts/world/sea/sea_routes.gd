@@ -42,10 +42,15 @@ static func network(shape: PlanetShape, ports: Array, stop: Array = [false]) -> 
 		return out
 	var R := shape.radius
 	var water := {}   # cell -> its cost (x its length; 0: not a ship's water)
+	var sea := _native(shape)   # (the same, native: AtrSea - null without the library)
 	var mouths: Array = []
 	for p in ports:
 		var m := SeaPorts.to_world(p, R, SeaPorts.plan(p)["mouth"]).normalized()
-		mouths.append(_near_water(shape, water, m))
+		if sea != null:
+			var c: PackedInt32Array = sea.near(m)
+			mouths.append(Vector3i(c[0], c[1], c[2]) if c.size() == 3 else null)
+		else:
+			mouths.append(_near_water(shape, water, m))
 	var found := {}   # "a:b" -> [length, cells]
 	for a in ports.size():
 		if stop[0]:
@@ -58,7 +63,7 @@ static func network(shape: PlanetShape, ports: Array, stop: Array = [false]) -> 
 				want[mouths[b]] = b
 		if want.is_empty():
 			continue
-		var res := _spread(shape, water, mouths[a], want, stop)
+		var res := _spread(shape, water, mouths[a], want, stop) if sea == null else _spread_native(sea, mouths[a], want, stop)
 		for b in res:
 			found["%d:%d" % [mini(a, b), maxi(a, b)]] = [res[b][0], res[b][1] if a < b else _reversed(res[b][1])]
 	# Joined, the shortest ways first - each harbour as many routes as it has berths for.
@@ -241,6 +246,33 @@ static func _spread(shape: PlanetShape, water: Dictionary, from: Vector3i, want:
 						dist[n] = nd
 						prev[n] = c
 						_push(hf, hk, nd, n)
+	return out
+
+
+## The sea as the native search has it (native/src/ways.cpp: _spread, _cost, _near_water step by step - a formula changed here
+## is changed there too, tests/test_native_ways.gd), or null.
+static func _native(shape: PlanetShape) -> RefCounted:
+	if shape._nat == null:
+		return null
+	var s := PlanetShape.NATIVE.make(&"AtrSea")
+	if s != null:
+		s.setup([shape._nat.handle(), shape.radius, CELL, DEEP, SeaPorts.FAIR_DEPTH])
+	return s
+
+
+static func _spread_native(sea: RefCounted, from: Vector3i, want: Dictionary, stop: Array) -> Dictionary:
+	var to := PackedInt32Array()
+	for c: Vector3i in want:
+		to.append(c.x); to.append(c.y); to.append(c.z)
+	var got: Array = sea.spread([PackedInt32Array([from.x, from.y, from.z]), to, NEAREST, MAX_CELLS, MAX_ROUTE, stop])
+	var who: Array = want.values()
+	var out := {}
+	for i in range(0, got.size(), 3):
+		var l: PackedInt32Array = got[i + 2]
+		var cells: Array = []
+		for k in range(0, l.size(), 3):
+			cells.append(Vector3i(l[k], l[k + 1], l[k + 2]))
+		out[who[got[i]]] = [got[i + 1], cells]
 	return out
 
 

@@ -110,7 +110,7 @@ static func _body() -> ArrayMesh:
 		var a := Vector3((k - 1) * 0.58, 1.19, CAB_Z + 0.03)
 		var up := Vector3(0, CAB_H - 0.17 - 1.14, 0.5 * (CAB_H - 0.17 - 1.14) / (CAB_H - 1.14))
 		var n := Vector3(0, up.z, -up.y).normalized()
-		m.panel(a + up * 0.5 + n * 0.02, Vector3(0.25, 0, 0), up * 0.46, EmpireKit.SCREEN if k == 1 else EmpireKit.IRON, n)
+		m.panel(a + up * 0.5 + n * 0.02, Vector3(0.25, 0, 0), up * 0.46, EmpireKit.SCREEN if k == 1 else EmpireKit.IRON, n, EmpireKit.scr(EmpireKit.SCR.FLOWS) if k == 1 else 0.0)
 	m.boxat(Vector3(1.4, 0.05, 0.12), Vector3(0, CAB_H + 0.02, CAB_Z + 0.55), EmpireKit.HAZARD)
 	m.tone = EmpireKit.LAMP_BLUE   # (a light strip along the visor's foot)
 	m.boxat(Vector3((CAB_W - 0.1) * 2.0 - 0.1, 0.025, 0.03), Vector3(0, 1.16, CAB_Z + 0.06), EmpireKit.LAMP)

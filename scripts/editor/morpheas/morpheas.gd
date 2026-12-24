@@ -124,12 +124,15 @@ func _ready() -> void:
 		start_on = "model"
 		TalosNav.focus_model = false
 	recipe = MorpheasRecipe.new(self)
+	set_meta("filling", true)
 	_build()
 	reload_adapters()
 	if start_on == "model":
 		focus("model")   # (ECurves first: no generator built till one's picked)
 	else:
 		open_first()
+	remove_meta("filling")
+	_fill_list()
 
 
 ## The Generated tab's first entry opened (Morpheas's start): as if double-clicked - its name over the
@@ -174,6 +177,7 @@ func live_busy() -> bool:
 ## lambda still running on a worker corrupts memory (it crashed playtests). Its results let go - a build cut short is
 ## made again.
 func live_settle() -> void:
+	MorpheasCompile.forget()
 	MorpheasDebug.cancel_build()
 	var was_building := _task >= 0
 	for t in [_task, _index_task, _find_task]:
@@ -453,6 +457,7 @@ func _build_code() -> Control:
 	code.size_flags_vertical = SIZE_EXPAND_FILL
 	code.edited.connect(_on_edited)
 	code.saved.connect(_on_saved)
+	code.opened.connect(_ensure_index)
 	code.breakpoints_changed.connect(_on_breakpoints)
 	code.goto_requested.connect(func(p, l): code.open_file(p, l))
 	code.shown.connect(func(p): _say(""); _debug_follows(p))
@@ -515,7 +520,7 @@ func reload_adapters() -> void:
 
 ## The generators in the browser (its Code tab) made again.
 func _fill_list() -> void:
-	if model.ed != null:
+	if model.ed != null and not has_meta("filling"):   # (opening: once, at the end - it was filled four times over)
 		model.fill_gens()
 
 
@@ -538,7 +543,6 @@ func select(id: String, set := {}, whose: Variant = null) -> void:
 	if not adapter.is_empty() and MorpheasDebug.active:
 		MorpheasDebug.cancel_build()
 	adapter = a
-	_ensure_index()
 	params = MorpheasAdapters.defaults(a)
 	for k in set:
 		params[k] = set[k]
@@ -740,7 +744,7 @@ func _load_bar() -> void:
 	var q: int = view._queue.size()
 	var building := _task >= 0 or (_want and not adapter.is_empty())
 	var now := Time.get_ticks_msec()
-	if box and (building or q > 0) and not box.visible:
+	if box and (building or q > 0) and (not box.visible or int(box.get_meta("hide_at", 0)) != 0):   # (another asset picked while the last one's report fades: its own time)
 		box.set_meta("t0", now)
 		box.set_meta("total", 0)
 	if not building and q == 0:

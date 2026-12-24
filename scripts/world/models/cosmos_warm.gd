@@ -314,6 +314,19 @@ func _soon_first() -> void:
 	_queue = soon + _queue.filter(func(f: Callable): return not str(f.get_method()) in SOON)
 
 
+## (The loading screen: LoadVeil) How many of SOON are still to be drawn.
+func soon_left() -> int:
+	if _ending != null or _winding:
+		return 0
+	var names: Array = SOON + ["_beast_in"]
+	var n := _queue.filter(func(f: Callable): return str(f.get_method()) in names).size()
+	if _job >= 0 and _job_name in names:
+		n += 1
+	elif not _reveal.is_empty() and _now in names:
+		n += 1
+	return n
+
+
 ## (In play - no title, no loading screen) Not this frame: its next step waits its turn.
 func _paced() -> bool:
 	var sc := get_tree().current_scene
@@ -1096,7 +1109,7 @@ func _hulls() -> void:
 
 ## The people the warm-up draws (_walker, _pirate, _citizen): their merged meshes made on a worker
 ## (CosmosModels.premerge) while the rest is drawn - kept by _premerged, so apply() finds them made.
-const PEOPLE := [["player", []], ["pirate", []], ["pirate", ["bone:gun"]], ["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]],
+const PEOPLE := [["player", []], ["player", ["gear:rifle"]], ["pirate", []], ["pirate", ["bone:gun"]], ["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]],
 	["minoan", ["MIN_Rifle", "MIN_Bow"]], ["minoan", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["guard", []], ["guard", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]],
 	["athenian", []], ["athenian", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["spartan", []], ["spartan", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["mycenaean", []], ["mycenaean", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["ionian", []], ["ionian", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["cycladic", []], ["cycladic", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["kilon", []], ["skeleton", []], ["demon", []], ["minotaur", []]]
 var _merge_task := -1
@@ -1115,7 +1128,7 @@ func _premerge() -> void:
 			continue
 		var names: Array = (Stage3D.info(v[0]).get("materials", {}) as Dictionary).keys() + CosmosModels.gear_materials(v[0])   # (read here, on the main thread; its weapons' too - assets
 		# of their own, left out of this, no variant was ever the one asked for: the first of each people in a town was a 60 ms stutter)
-		var hh: Array = (v[1] as Array).filter(func(x): return str(x).begins_with("bone:") or names.any(func(nm): return str(nm).begins_with(str(x))))   # (a bone's parts: a kit's pirate)
+		var hh: Array = (v[1] as Array).filter(func(x): return str(x).begins_with("bone:") or str(x).begins_with("gear:") or names.any(func(nm): return str(nm).begins_with(str(x))))   # (a bone's parts: a kit's pirate)
 		_merge_jobs.append([v[0], Stage3D._scene(v[0]), hh])
 	if at < PEOPLE.size():
 		return

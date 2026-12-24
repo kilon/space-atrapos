@@ -320,8 +320,25 @@ static func _native(out: Dictionary, o: Dictionary, oo: Dictionary, src: Diction
 		sp.append_array(pre[k][0])
 		st.append_array(pre[k][1])
 		sl.append(pre[k][2])
+	var bent := []   # (the curved ones all at once, by the library too: AtrCage's samples = edge_samples)
 	for i in range(1, curved.size(), 2):
-		if pre.has(Vector2i(curved[i], curved[i + 1])):
+		var k := Vector2i(curved[i], curved[i + 1])
+		if not pre.has(k) and (src.get("e", {}) as Dictionary).has(k):
+			bent.append(k)
+	var got: Array = []
+	if not bent.is_empty():
+		var cage: RefCounted = (load("res://scripts/core/native.gd") as GDScript).call("make", &"AtrCage")
+		if cage != null:
+			var rec := ECC.packed(src, bent)
+			got = cage.samples([src["p"], rec[0], rec[1], rec[2], rec[3], n])
+			if not got.is_empty():
+				sk.append_array(rec[0])
+				sp.append_array(got[0])
+				st.append_array(got[1])
+				sl.append_array(got[2])
+	for i in range(1, curved.size(), 2):
+		var k := Vector2i(curved[i], curved[i + 1])
+		if pre.has(k) or (not got.is_empty() and (src.get("e", {}) as Dictionary).has(k)):
 			continue
 		var s := edge_samples(src, curved[i], curved[i + 1], n)
 		sk.append(curved[i])

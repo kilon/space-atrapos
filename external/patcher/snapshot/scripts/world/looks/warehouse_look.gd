@@ -387,7 +387,7 @@ static func _office(m: EmpireKit.Mesher) -> void:
 		var at := d + Vector3(-0.2, ds.y + 0.38, (k - 0.5) * 0.62)
 		var bs := Basis(Vector3.UP, (k - 0.5) * -0.35)
 		m.box(Vector3(0.04, 0.36, 0.58), Transform3D(bs, at), EmpireKit.IRON)
-		m.panel(at + bs * Vector3(0.04, 0, 0), bs * Vector3(0, 0, 0.26), Vector3(0, -0.15, 0), EmpireKit.SCREEN, bs * Vector3(1, 0, 0), 0.25 + k * 0.25)
+		m.panel(at + bs * Vector3(0.04, 0, 0), bs * Vector3(0, 0, 0.26), Vector3(0, -0.15, 0), EmpireKit.SCREEN, bs * Vector3(1, 0, 0), EmpireKit.scr(EmpireKit.SCR.LOG if k else EmpireKit.SCR.FLOWS))
 		m.cyl(d + Vector3(-0.2, ds.y, (k - 0.5) * 0.62), d + Vector3(-0.2, ds.y + 0.21, (k - 0.5) * 0.62), 0.03, 0.03, EmpireKit.STEEL, 6)
 	m.boxat(Vector3(0.16, 0.02, 0.45), d + Vector3(0.15, ds.y + 0.01, 0), EmpireKit.IRON)
 	# The chair: a pedestal on five feet, a seat, a raked back (facing -x).
@@ -404,7 +404,7 @@ static func _office(m: EmpireKit.Mesher) -> void:
 		for k in 3:
 			m.boxat(Vector3(0.5, 0.03, 0.03), Vector3(cx, ft + 0.3 + k * 0.4, z1 - 0.61), EmpireKit.IRON)
 	m.boxat(Vector3(2.6, 1.3, 0.1), Vector3(19.35, 2.1, z1 - 0.03), EmpireKit.IRON)
-	m.panel(Vector3(19.35, 2.1, z1 - 0.08 - DECAL), Vector3(1.2, 0, 0), Vector3(0, -0.55, 0), EmpireKit.SCREEN, Vector3(0, 0, -1), 0.75)
+	m.panel(Vector3(19.35, 2.1, z1 - 0.08 - DECAL), Vector3(1.2, 0, 0), Vector3(0, -0.55, 0), EmpireKit.SCREEN, Vector3(0, 0, -1), EmpireKit.scr(EmpireKit.SCR.BOARD))
 
 
 ## The office's glass (its frame): a pane each between its partitions' sill and band, either side of its doorway -

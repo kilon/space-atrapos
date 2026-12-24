@@ -980,7 +980,7 @@ static func _cockpit(m: EmpireKit.Mesher, n: Dictionary) -> void:
 		var sb := Basis(Vector3.UP, -0.3 * f) * tilt
 		var p := Vector3(cw * 0.4 * f, ct + 0.03, cz + 0.02 + 0.04 * absf(f))
 		var sw := cw * 0.07 * cs
-		m.panel(p, sb * Vector3(sw, 0, 0), sb * Vector3(0, 0, 0.09 * cs), EmpireKit.SCREEN, sb * Vector3.UP)
+		m.panel(p, sb * Vector3(sw, 0, 0), sb * Vector3(0, 0, 0.09 * cs), EmpireKit.SCREEN, sb * Vector3.UP, EmpireKit.scr(EmpireKit.SCR.SYSTEMS if f < 0.0 else EmpireKit.SCR.FLOWS))
 		for bx in [-1.0, 1.0]:   # (its bezel: the display sunk between)
 			m.box(Vector3(0.025, 0.05, 0.2 * cs), Transform3D(sb, p + sb * Vector3(bx * (sw + 0.02), 0.0, 0.0)), EmpireKit.IRON)
 	m.boxat(Vector3(cw * 0.94, 0.025, 0.03), Vector3(0, ct - 0.05, cz + 0.17 * cs), EmpireKit.LAMP)
@@ -1317,7 +1317,8 @@ static func _furnish(m: EmpireKit.Mesher, lay: Dictionary, rooms: Array, hws: Ar
 				var cw := minf(w * 2.0 - 0.3, 2.6)
 				m.boxat(Vector3(cw, 0.95, 0.5), Vector3(0, sill + 0.475, ra + 0.33), EmpireKit.STEEL)
 				m.boxat(Vector3(cw + 0.04, 0.05, 0.54), Vector3(0, sill + 0.975, ra + 0.33), EmpireKit.IRON)
-				m.panel(Vector3(0, sill + 1.36, ra + 0.16), Vector3(cw * 0.42, 0, 0), Vector3(0, -0.3, 0.09), EmpireKit.SCREEN, Vector3(0, 0.3, 1))
+				for sx in [-1.0, 1.0]:   # (two displays side by side)
+					m.panel(Vector3(0, sill + 1.36, ra + 0.16) + Vector3(sx * cw * 0.42 * 0.505, 0, 0), Vector3(cw * 0.42 * 0.495, 0, 0), Vector3(0, -0.3, 0.09), EmpireKit.SCREEN, Vector3(0, 0.3, 1), EmpireKit.scr(EmpireKit.SCR.SYSTEMS if sx < 0.0 else EmpireKit.SCR.STAR_MAP))
 				m.boxat(Vector3(cw * 0.9, 0.04, 0.04), Vector3(0, sill + 0.2, ra + 0.6), EmpireKit.LAMP)
 				blocks.append([-cw * 0.5, ra, cw * 0.5, ra + 0.62])
 				var two := w >= 1.25
@@ -1337,7 +1338,8 @@ static func _furnish(m: EmpireKit.Mesher, lay: Dictionary, rooms: Array, hws: Ar
 				var ps := 0.85
 				m.boxat(Vector3(cw, 1.0 * ch, 0.6), Vector3(0, sill + 0.5 * ch, ra + 0.4), EmpireKit.STEEL)
 				m.boxat(Vector3(cw + 0.04, 0.06, 0.64), Vector3(0, sill + 1.03 * ch, ra + 0.4), EmpireKit.IRON)
-				m.panel(Vector3(0, sill + 1.45 * ch, ra + 0.2), Vector3(cw * 0.4 * sc, 0, 0), Vector3(0, -0.35 * sc, 0.1 * sc), EmpireKit.SCREEN, Vector3(0, 0.3, 1))
+				for sx in [-1.0, 1.0]:   # (two displays side by side)
+					m.panel(Vector3(0, sill + 1.45 * ch, ra + 0.2) + Vector3(sx * cw * 0.4 * sc * 0.505, 0, 0), Vector3(cw * 0.4 * sc * 0.495, 0, 0), Vector3(0, -0.35 * sc, 0.1 * sc), EmpireKit.SCREEN, Vector3(0, 0.3, 1), EmpireKit.scr(EmpireKit.SCR.SYSTEMS if sx < 0.0 else EmpireKit.SCR.STAR_MAP))
 				blocks.append([-cw * 0.5, ra, cw * 0.5, ra + 0.75])
 				ShipInteriorLook._chair(m, Vector3(0, sill, ra + 1.9 + pz), ps, true)
 				blocks.append([-0.5, ra + 1.4 + pz, 0.5, ra + 2.4 + pz])
@@ -2018,7 +2020,7 @@ static func _bay(m: EmpireKit.Mesher, lay: Dictionary, ra: float, rb: float, sil
 	# (the inner door's controls: a panel beside it, lit)
 	var px := minf(float(v["inner_door_width"]) + 0.35, w - 0.12)
 	m.boxat(Vector3(0.3, 0.42, 0.06), Vector3(px, sill + 1.3, ra + 0.1), EmpireKit.IRON)
-	m.panel(Vector3(px, sill + 1.34, ra + 0.135), Vector3(-0.11, 0, 0), Vector3(0, -0.12, 0), EmpireKit.SCREEN, Vector3(0, 0, 1))
+	m.panel(Vector3(px, sill + 1.34, ra + 0.135), Vector3(-0.11, 0, 0), Vector3(0, -0.12, 0), EmpireKit.SCREEN, Vector3(0, 0, 1), EmpireKit.scr(EmpireKit.SCR.RADAR))
 	m.tone = EmpireKit.LAMP_GREEN
 	m.boxat(Vector3(0.06, 0.06, 0.03), Vector3(px, sill + 1.14, ra + 0.14), EmpireKit.LAMP)
 	m.tone = 0.0

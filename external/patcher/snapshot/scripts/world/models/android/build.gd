@@ -90,8 +90,9 @@ static func load_skin(name: String) -> Object:
 # ---------------------------------------------------------------- the whole character
 
 ## `split` (Morpheas): its meshes its parts' own - a MeshInstance3D each (meta "asset_part"), skinned to the one skeleton -
-## in place of the game's merged Body and Detail.
-static func build(id: String, skin_script: GDScript = null, maker: GDScript = null, split := false) -> Dictionary:
+## in place of the game's merged Body and Detail. `clips`: {"anims": name -> Animation, "facts"} made already from this very
+## code (the bake's): taken as they are - solving them anew is most of a character's making (8 of 10 s).
+static func build(id: String, skin_script: GDScript = null, maker: GDScript = null, split := false, clips := {}) -> Dictionary:
 	if GEAR.has(id):
 		return build_gear(id, maker, skin_script)
 	var sname := skin_name(id)
@@ -123,17 +124,17 @@ static func build(id: String, skin_script: GDScript = null, maker: GDScript = nu
 	var apart: Dictionary = k.split_parts(made) if split else {}
 	times["parts"] = Time.get_ticks_usec() - t0
 	# The parts the pauldrons are fitted against and the cloth is tried on (kit.py read them from the merged parts).
-	for pn in ["Torso", "Arm.L", "Arm.R", r.CLOTH_PART]:
+	for pn in ["Torso", "Arm.L", "Arm.R", r.CLOTH_PART] if clips.is_empty() else []:
 		var p = k.obj(pn)
 		if p != null:
 			r.set_part(pn, part_data(p.mesh))
-	if skin.has_method("fit_shapes"):   # (plain closed shapes the pauldrons are fitted by, for a body of many small plates)
+	if clips.is_empty() and skin.has_method("fit_shapes"):   # (plain closed shapes the pauldrons are fitted by, for a body of many small plates)
 		var fs: Dictionary = skin.fit_shapes()
 		for pn: String in fs:
 			r.set_part(pn, part_data(fs[pn]))
 	# The clips.
 	var t1 := Time.get_ticks_usec()
-	var mo := motion(sname, skin, r)
+	var mo := motion(sname, skin, r) if clips.is_empty() else clips
 	times["clips"] = Time.get_ticks_usec() - t1
 	times["fit"] = r.fit_stats.duplicate()
 	# The meshes (build.py export(): the body, the detail layer, the gear - each its own).

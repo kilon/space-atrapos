@@ -221,6 +221,7 @@ func _fill_files() -> void:
 		var label := p.get_file().get_basename() if list_view == "icons" else p.trim_prefix("res://")
 		var file := EditTarget.read_path(p)
 		var tex: Texture2D = _thumbs.get_thumb(p, file)
+		_thumbs.know(p, func(): return MeshIO.read(file))
 		if tex == null:
 			_thumbs.ask(p, file)
 		var i := _files.add_item(label, tex if tex else EditorIcons.get_icon("mesh"))

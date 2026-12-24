@@ -309,15 +309,10 @@ static func sites(shape: PlanetShape, rec: Dictionary, empire: String, day := Ve
 			continue
 		var t1 := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
 		var t2 := d.cross(t1)
-		var lo := h0
-		var hi := h0
-		var sum := h0
-		for k in 8:
-			var o := t1.rotated(d, k * TAU / 8.0) * r * (0.6 if k % 2 else 1.0)
-			var hh := shape.raw_height((d * shape.radius + o).normalized())
-			lo = minf(lo, hh)
-			hi = maxf(hi, hh)
-			sum += hh
+		var nine := _nine(shape, d, t1, r, h0)
+		var lo := nine[0]
+		var hi := nine[1]
+		var sum := nine[2]
 		if hi - lo > 22.0 or lo < 2.5:   # (its ground levelled - PlanetShape.flats - blended back over 60 m)
 			continue
 		var h := sum / 9.0
@@ -327,6 +322,20 @@ static func sites(shape: PlanetShape, rec: Dictionary, empire: String, day := Ve
 			"empire": empire, "name": name, "t1": t1, "t2": t2})
 	_more_sites(shape, rec, empire, day, out)   # (roads: more cities and villages - CosmosRoads)
 	_second_city(shape, rec, empire, out)   # (at least two cities a world, joined by a main road)
+	return out
+
+
+## The ground (raw_height) at `d` - `h0` there - and at eight places round it, out to `r` m: [the lowest, the highest, all nine summed].
+static func _nine(shape: PlanetShape, d: Vector3, t1: Vector3, r: float, h0: float) -> PackedFloat64Array:
+	if shape._nat != null and PlanetWater._reads:   # (native/src/ground.cpp's nine: the same)
+		return shape._nat.nine(d, t1, r)
+	var out := PackedFloat64Array([h0, h0, h0])
+	for k in 8:
+		var o := t1.rotated(d, k * TAU / 8.0) * r * (0.6 if k % 2 else 1.0)
+		var hh := shape.raw_height((d * shape.radius + o).normalized())
+		out[0] = minf(out[0], hh)
+		out[1] = maxf(out[1], hh)
+		out[2] += hh
 	return out
 
 
@@ -363,15 +372,10 @@ static func _more_sites(shape: PlanetShape, rec: Dictionary, empire: String, day
 		if h0 < 4.0 or h0 > shape.amp * 1.5:
 			continue
 		var t1 := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
-		var lo := h0
-		var hi := h0
-		var sum := h0
-		for k in 8:
-			var o := t1.rotated(d, k * TAU / 8.0) * r * (0.6 if k % 2 else 1.0)
-			var hh := shape.raw_height((d * shape.radius + o).normalized())
-			lo = minf(lo, hh)
-			hi = maxf(hi, hh)
-			sum += hh
+		var nine := _nine(shape, d, t1, r, h0)
+		var lo := nine[0]
+		var hi := nine[1]
+		var sum := nine[2]
 		if hi - lo > 22.0 or lo < 2.5:
 			if tries > 200 and kind == "city":
 				cities -= 1   # (no room for another city: villages then)
@@ -428,21 +432,16 @@ static func _second_city(shape: PlanetShape, rec: Dictionary, empire: String, ou
 				var dist := acos(clampf(A.dot(d), -1.0, 1.0)) * shape.radius
 				if dist < float(ps[2]) or dist > float(ps[3]):
 					continue
-				if out.any(func(o): return (o["dir"] as Vector3).dot(d) > cos(float(ps[2]) / shape.radius)):
-					continue
-				var h0 := shape.raw_height(d)
+				var h0 := shape.raw_height(d)   # (the quickest to tell first)
 				if h0 < 4.0 or h0 > shape.amp * 1.5:
 					continue
+				if out.any(func(o): return (o["dir"] as Vector3).dot(d) > cos(float(ps[2]) / shape.radius)):
+					continue
 				var t1 := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
-				var lo := h0
-				var hi := h0
-				var sum := h0
-				for k in 8:
-					var o := t1.rotated(d, k * TAU / 8.0) * 175.0 * (0.6 if k % 2 else 1.0)
-					var hh := shape.raw_height((d * shape.radius + o).normalized())
-					lo = minf(lo, hh)
-					hi = maxf(hi, hh)
-					sum += hh
+				var nine := _nine(shape, d, t1, 175.0, h0)
+				var lo := nine[0]
+				var hi := nine[1]
+				var sum := nine[2]
 				if hi - lo > float(ps[1]) or lo < 2.5:
 					continue
 				if water_between(shape, A, d, float(ps[0])) > float(ps[0]):
@@ -471,6 +470,8 @@ static func water_between(shape: PlanetShape, a: Vector3, b: Vector3, stop := IN
 	if shape.sea == 0:
 		return 0.0
 	var n := maxi(2, ceili(L / 40.0))
+	if shape._nat != null and PlanetWater._reads:
+		return shape._nat.wet_along(a, b, L, n, stop)
 	var wet := 0.0
 	for i in n + 1:
 		if shape.raw_height(a.slerp(b, float(i) / n).normalized()) < 1.2:
@@ -1029,6 +1030,7 @@ static func plan_of(kind: String, seed: int, empire: String) -> Array:
 ## The pieces, as they're laid out: vertex arrays and solids.
 class Builder:
 	var rng := RandomNumberGenerator.new()
+	var nat: RefCounted = PlanetShape.NATIVE.make(&"AtrTown")   # (its faces, native: town.cpp - added to the very arrays below; null: the scripts')
 	var taper := 1.3
 	var emp := ""                # (whose town: its own columns, roofs, ornaments)
 	var verts := PackedVector3Array()
@@ -1202,6 +1204,9 @@ class Builder:
 			return
 		if hot and roundi(col.r * 255.0) == LAWN:
 			col.r = EARTH / 255.0
+		if nat != null:
+			nat.quad(verts, norms, cols, idx, a, b, c, d, n, col)
+			return
 		var base := verts.size()
 		verts.append_array([a, b, c, d])
 		for k in 4:
@@ -1252,6 +1257,9 @@ class Builder:
 			return
 		if hot and roundi(col.r * 255.0) == LAWN:
 			col.r = EARTH / 255.0
+		if nat != null:
+			nat.quad_n(verts, norms, cols, idx, PackedVector3Array([a, b, c, d, na, nb, nc, nd]), col)
+			return
 		var base := verts.size()
 		verts.append_array([a, b, c, d])
 		norms.append_array([na, nb, nc, nd])
@@ -1285,6 +1293,9 @@ class Builder:
 				var t := (p1 - p0).normalized()
 				n0 = Vector2(t.y, -t.x)
 				n1 = n0
+			if nat != null and not hot:
+				nat.ring(verts, norms, cols, idx, at, p0, p1, n0, n1, segs, col)
+				continue
 			for k in segs:
 				var a0 := TAU * k / segs
 				var a1 := TAU * (k + 1) / segs
@@ -1349,6 +1360,11 @@ class Builder:
 		var mn := a.min(b)   # (its corners in any order)
 		var mx := a.max(b)
 		var col := Color(slot / 255.0, rng.randf(), fposmod(mn.y, 8.0) / 8.0)   # (b: its base's height, for the frescoes' bands)
+		if nat != null and not hot:
+			nat.box(verts, norms, cols, idx, mn, mx, col, skip)
+			if solid:
+				solids.append(AABB(mn, mx - mn))
+			return
 		var p := [Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mn.x, mn.y, mx.z),
 			Vector3(mn.x, mx.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z)]
 		if not skip & 1:
@@ -1785,6 +1801,9 @@ class Builder:
 		var wall := WALL / 255.0
 		var wood := WOOD / 255.0
 		var foot := fposmod(y, 8.0) / 8.0
+		if nat != null:
+			nat.repaint(cols, v0, foot, hue, opening, WALL, PAINTED, WOOD, GILT)
+			return
 		for k in range(v0, verts.size()):
 			var c := cols[k]
 			if absf(c.r - wall) < 0.001:
@@ -2065,10 +2084,10 @@ class Builder:
 		var ax := 0 if n.x != 0.0 else 2   # (out along x or z)
 		var al := 2 - ax                    # (along it)
 		var face := b[ax] if n[ax] > 0.0 else a[ax]
-		for s in solids.duplicate():
-			if not (s is AABB):
+		for i in (nat.slits(solids, a, b, n) if nat != null else range(solids.size())):
+			if not (solids[i] is AABB):
 				continue
-			var w: AABB = s
+			var w: AABB = solids[i]
 			if w.size.y < 1.0 or w.position.y > a.y + 0.05 or w.end.y < b.y - 0.05:
 				continue   # (not a wall rising past it)
 			var near := w.position[ax] - face if n[ax] > 0.0 else face - w.end[ax]

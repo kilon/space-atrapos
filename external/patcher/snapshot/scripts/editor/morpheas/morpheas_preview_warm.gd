@@ -19,11 +19,13 @@ const NAME := "AssetPreviews"
 const LOG := "user://cache/previews.log"
 const MeshThumbs := preload("res://scripts/editor/mesh/mesh_thumbs.gd")
 const NONE := ".none3"     # the "nothing to picture" marker's ending - raised when markers were written by a build that failed (2: primitive meshes; 3: ECurve-model looks, 2026-12-11)
-const MAKERS := 2          # turntables drawn at once: one builds (a worker) while the other's drawn - the builds take turns
-                           # anyway (MorpheasBuild.lock): two workers at the most, the machine left free
+const MAKERS := 3          # pictures drawn at once (each some frames on its way back from the GPU); the builds take turns
+                           # (MeshThumbs._building): one worker, the machine left free
 const ICON := 96           # the pictures kept in memory (the browser's icons are 88 px)
-const READ_BATCH := 24     # cached pictures read on a worker at a time
-const TEX_A_FRAME := 40    # of those made textures a frame
+const READ_BATCH := 48     # cached pictures read on a worker at a time
+const TEX_US := 3000       # what's spent a frame making those textures
+const PACK := "user://cache/previews.pack"   # every picture as it's kept in memory, in one file (key -> its pixels): 1,400
+                           # files read one by one took 6-17 s, this a tenth of one
 const ICONS_A_FRAME := 12  # Talos's icons painted / read a frame
 
 var adapters: Array = []   # (the generators: MorpheasAdapters.all - and MorpheasModel.entries reads them here)
@@ -151,6 +153,7 @@ func _process(_dt: float) -> void:
 				times["read"] = Time.get_ticks_msec() - _t0
 				_note("read: %d pictures" % _icons.size())
 				_stage = "make" if not _to_make.is_empty() else "done"
+				_write_pack()
 				if _stage == "done":
 					times["made"] = times["read"]
 		"make":
@@ -188,18 +191,68 @@ func _index() -> void:
 		var read: Array = []
 		var make: Array = []
 		var none: Array = []
+		var pack := _read_pack()
+		var ready: Array = []
 		for j: Array in jobs:
-			if FileAccess.file_exists(str(j[3])):
+			var icon_at := MeshThumbs.icon_file(str(j[3]))
+			if pack.has(j[0]):
+				ready.append([j[0], Image.create_from_data(ICON, ICON, false, Image.FORMAT_RGBA8, pack[j[0]])])
+			elif FileAccess.file_exists(icon_at):
+				read.append([j[0], icon_at])
+			elif FileAccess.file_exists(str(j[3])):
 				read.append([j[0], j[3]])
 			elif FileAccess.file_exists(str(j[3]) + NONE):
 				none.append(j[0])
 			else:
 				make.append([j[0], j[1], j[2]])
-		_checked.call_deferred(read, make, none), false, "asset previews: the disk checked")
+		_checked.call_deferred(read, make, none, ready), false, "asset previews: the disk checked")
 
 
-func _checked(read: Array, make: Array, none: Array) -> void:
+## (Worker) The pictures of the last time, all in one file.
+static func _read_pack() -> Dictionary:
+	var f := FileAccess.open_compressed(PACK, FileAccess.READ, FileAccess.COMPRESSION_ZSTD) if FileAccess.file_exists(PACK) else null
+	var d: Variant = f.get_var() if f != null else null
+	var out := {}
+	if d is Dictionary and int((d as Dictionary).get("icon", 0)) == ICON:
+		for k in d["all"]:
+			if d["all"][k] is PackedByteArray and (d["all"][k] as PackedByteArray).size() == ICON * ICON * 4:
+				out[k] = d["all"][k]
+	return out
+
+
+## The pictures not in that file yet, put in it (a worker); those of assets changed or gone let go.
+func _write_pack() -> void:
+	if _fresh.is_empty():
+		return
+	var more := _fresh
+	_fresh = {}
+	var keep := {}
+	for e: Dictionary in entries:
+		keep[MorpheasModel.gen_key(e)] = true
+	WorkerThreadPool.add_task(func():
+		var all := _read_pack()
+		for k in all.keys():
+			if not keep.has(k):
+				all.erase(k)
+		for k in more:
+			var img: Image = more[k]
+			img.convert(Image.FORMAT_RGBA8)
+			all[k] = img.get_data()
+		var tmp := PACK + ".tmp"
+		var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		if f == null:
+			return
+		f.store_var({"icon": ICON, "all": all})
+		f.close()
+		DirAccess.rename_absolute(tmp, PACK), false, "asset previews: kept")
+
+
+var _fresh := {}           # key -> its small Image, not in the pack yet
+
+
+func _checked(read: Array, make: Array, none: Array, ready: Array = []) -> void:
 	_to_read = read
+	_read_ready = ready
 	_to_make = make
 	for k in none:
 		_none[k] = true
@@ -215,8 +268,9 @@ func _checked(read: Array, make: Array, none: Array) -> void:
 
 ## The cached pictures read on a worker (each strip's first picture, made small), their textures made a few a frame.
 func _pump_reads() -> void:
-	for i in mini(TEX_A_FRAME, _read_ready.size()):
-		var r: Array = _read_ready.pop_front()
+	var until := Time.get_ticks_usec() + TEX_US
+	while not _read_ready.is_empty() and Time.get_ticks_usec() < until:
+		var r: Array = _read_ready.pop_back()
 		_icons[r[0]] = ImageTexture.create_from_image(r[1])
 		pictured.emit(r[0], _icons[r[0]])
 	if _read_task >= 0:
@@ -227,6 +281,7 @@ func _pump_reads() -> void:
 		for r in _read_out:
 			if r != null:
 				_read_ready.append(r)
+				_fresh[r[0]] = r[1]
 		_batch_keys = {}
 	if _to_read.is_empty():
 		return
@@ -258,7 +313,7 @@ func _maker_node() -> Node:
 	var th: Node = MeshThumbs.new()
 	th.set_meta("size", 160)
 	th.set_meta("fill", 1.45)
-	return th
+	return th   # (one picture each: MeshThumbs draws the turntable when it's hovered)
 
 
 ## The missing ones handed to the makers, a few at a time each (drawn only when _may_draw).
@@ -283,7 +338,7 @@ func _pump_makes() -> void:
 		if f:
 			f.close()
 	for th: Node in _makers:
-		var queued: int = (th.get("_queue") as Array).size() + (1 if str(th.get("_busy")) != "" else 0)
+		var queued: int = (th.get("_queue") as Array).size() + (1 if str(th.get("_busy")) != "" else 0) + (0 if (th.get("_ahead") as Dictionary).is_empty() else 1)
 		while queued < 2 and not _to_make.is_empty():
 			var j: Array = _to_make.pop_front()
 			var key := str(j[0])
@@ -305,6 +360,7 @@ func _pump_makes() -> void:
 		times["made"] = Time.get_ticks_msec() - _t0
 		_note("done: %d made, %d in all" % [_made, _icons.size()])
 		_stage = "done"
+		_write_pack()
 		for th: Node in _makers:
 			th.queue_free()   # (their viewports: not kept)
 		_makers = []
@@ -315,11 +371,14 @@ func _on_made(key: String, tex: Texture2D, th: Node) -> void:
 	_note("made %s" % key.get_slice("|", 1))
 	_made += 1
 	var mem: Dictionary = th.get("_mem")
-	mem.erase(key)   # (the whole turntable: not kept in memory - read from disk when hovered)
-	var img: Image = tex.get_image() if tex else null
+	mem.erase(key)
+	(th.get("_icons") as Dictionary).erase(key)   # (kept here, small)
+	(th.get("_know") as Dictionary).erase(key)
+	var img: Image = (th.get("last_image") as Image).duplicate() if tex and th.get("last_image") != null else null
 	if img != null and not img.is_empty():
 		img.resize(ICON, ICON, Image.INTERPOLATE_LANCZOS)
 		_icons[key] = ImageTexture.create_from_image(img)
+		_fresh[key] = img
 		pictured.emit(key, _icons[key])
 	else:
 		_none[key] = true

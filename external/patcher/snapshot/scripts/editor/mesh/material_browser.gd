@@ -114,6 +114,7 @@ func _dress(i: int, id: String) -> void:
 	var k := lib.key_of(id)
 	_keys[id] = k
 	var tex: Texture2D = thumbs.get_thumb(k)
+	thumbs.know(k, func(): return MaterialLibrary.sphere_mesh(MaterialLibrary.sphere_arrays(), e["mat"] if e["group"] == "model" else lib.make_material(id)))
 	if tex == null and not thumbs._reading.has(k):   # (not on its way from disk: drawn)
 		var mat: Material = e["mat"] if e["group"] == "model" else lib.make_material(id)
 		var arrays := MaterialLibrary.sphere_arrays()

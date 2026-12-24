@@ -16,6 +16,8 @@ extends RefCounted
 ## open: `door`, a box in the ship's space no probe in it is held out of.
 ##   var g := CosmosHullGrid.of(ship)    # (null until made - started then)
 
+const NATIVE := preload("res://scripts/core/native.gd")
+static var native := true   # (false: the scripts' own - the tests')
 const CELL := 0.4              # m: a cell (a big ship's grow to keep within MAX_CELLS)
 const MAX_CELLS := 900000
 const PAD := 2                 # cells of open space round the hull
@@ -188,17 +190,17 @@ static func make(tris: Array, seal: Array, stop: Array = [false]) -> Dictionary:
 	var t0 := Time.get_ticks_msec()
 	var all := PackedVector3Array()
 	for src in tris + seal:
-		var vs: PackedVector3Array = src[0]
-		var xf: Transform3D = src[1]
-		var base := all.size()
-		all.resize(base + vs.size())
-		for i in vs.size():
-			all[base + i] = xf * vs[i]
+		all.append_array((src[1] as Transform3D) * (src[0] as PackedVector3Array))
 	if all.size() < 3:
 		return {}
+	var nat := NATIVE.make(&"AtrWays") if native else null
 	var box := AABB(all[0], Vector3.ZERO)
-	for p in all:
-		box = box.expand(p)
+	if nat != null:
+		var b: PackedVector3Array = nat.bounds(all)
+		box = AABB(b[0], b[1])
+	else:
+		for p in all:
+			box = box.expand(p)
 	var cell := maxf(CELL, pow(box.size.x * box.size.y * box.size.z / MAX_CELLS, 1.0 / 3.0) * 1.02)
 	var org := box.position - Vector3.ONE * (PAD * cell)
 	var nx := int(ceil(box.size.x / cell)) + PAD * 2 + 1
@@ -206,6 +208,13 @@ static func make(tris: Array, seal: Array, stop: Array = [false]) -> Dictionary:
 	var nz := int(ceil(box.size.z / cell)) + PAD * 2 + 1
 	var nxy := nx * ny
 	var total := nxy * nz
+	if nat != null:   # (native/src/ways.cpp's hull: all of what's below - a formula changed in both, tests/test_native_ways.gd)
+		var g: Array = nat.hull([all, org, 1.0 / cell, nx, ny, nz, Q, stop])
+		if g.is_empty():
+			return {}
+		var a: Vector3 = g[2]
+		return {"cell": cell, "org": org, "nx": nx, "ny": ny, "nz": nz, "sdf": g[0], "bounds": AABB(org + a * cell, ((g[3] as Vector3) - a + Vector3.ONE) * cell),
+			"solid": g[1], "ms": Time.get_ticks_msec() - t0}
 	var occ := PackedByteArray()
 	occ.resize(total)   # (0 open, 1 skin, 2 outside)
 	# The skin: each triangle sampled at half a cell - the cells it passes through.

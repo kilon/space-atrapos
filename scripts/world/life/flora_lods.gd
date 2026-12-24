@@ -77,6 +77,7 @@ const TREE_REACH := 3500.0     # m: the furthest trees
 const BUSH_REACH := 320.0
 const OTHER_REACH := 900.0     # (crystals, fungi, cacti)
 const LEVEL_REACH := 2.6       # a patch's plants reach this many of its sizes at most
+static var fast_pics := true   # (false: the scripts' own pictures - the tests')
 const CELL := 64               # px: an impostor's view in the atlas
 const COLS := 9
 const VIEWS := 8               # an impostor's views around it (and one from above: VIEWS + 1 cells a stand)
@@ -618,6 +619,21 @@ class _Tree:
 
 	## The arrays with only the vertices `li` uses (re-indexed).
 	func _compact(li: PackedInt32Array) -> Array:
+		var nat := PlanetShape.NATIVE.make(&"AtrPictures") if FloraLods.fast_pics else null
+		if nat != null:
+			var g: Array = nat.compact(arr, bark, li)
+			keep = g[0]
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = g[1]
+			a[Mesh.ARRAY_NORMAL] = g[2]
+			a[Mesh.ARRAY_COLOR] = g[3]
+			a[Mesh.ARRAY_TEX_UV] = g[4]
+			a[Mesh.ARRAY_TEX_UV2] = g[5]
+			a[Mesh.ARRAY_CUSTOM0] = g[6]
+			a[Mesh.ARRAY_CUSTOM1] = g[7]
+			a[Mesh.ARRAY_INDEX] = g[8]
+			return a
 		var remap := PackedInt32Array()
 		remap.resize(verts)
 		remap.fill(-1)
@@ -905,9 +921,12 @@ static func _stand_row(sp: Dictionary, i: int, stop: Array) -> Array:
 			ly += vs[j].y
 			nl += 1
 	var topk := clampf((ly / nl) / h if nl > 0 else 0.6, 0.2, 0.9)
+	sp["imp"] = Vector4(i, r * 2.0, h, topk)
+	var nat := PlanetShape.NATIVE.make(&"AtrPictures") if fast_pics else null
+	if nat != null:   # (native/src/town.cpp's row: _raster, every view - a formula changed in both, tests/test_native_ways.gd)
+		return nat.row([far, r, h, VIEWS, CELL, COLS, LEAF_SHADE, stop])
 	for view in VIEWS + 1:
 		_raster(far, view, r, h, data, ndata, w, view * CELL, 0, stop)
-	sp["imp"] = Vector4(i, r * 2.0, h, topk)
 	return [data, ndata]
 
 

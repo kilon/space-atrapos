@@ -30,10 +30,15 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 	for fi in faces:
 		todo.append(ECO.side(w, fi, 0))
 		todo.append(ECO.side(w, fi, 1))
+	# (quads alone: the edges' faces kept up to date cut by cut - asking for them anew read every face, 37 s for a ship's
+	# hull; an n-gon's number moves with every quad added: asked anew)
+	var own: bool = ECO.ngon_count(w) == 0 and not args.has("anew")   # (anew: the tests')
+	var ef: Dictionary = (ECO.adj(w)["edge_faces"] as Dictionary).duplicate() if own else ECO.adj(w)["edge_faces"]
 	for e: Vector2i in todo:
-		var ef: Dictionary = ECO.adj(w)["edge_faces"]
 		if ef.has(ECO.ekey(e.x, e.y)):
-			U.cut_ring(w, e, ts)
+			U.cut_ring(w, e, ts, ef if own else null)
+			if not own:
+				ef = ECO.adj(w)["edge_faces"]
 	if not gons.is_empty():
 		_split_ngons(w, gons)
 	return U.checked(w, U.sel_empty(), o, sel, "Subdivide")

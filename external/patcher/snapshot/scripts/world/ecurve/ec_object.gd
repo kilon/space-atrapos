@@ -20,6 +20,8 @@ extends RefCounted
 ##      face_count..all_faces-1 n-gons (ring() gives any face's corners). The mesher splits each n-gon into quads round its
 ##      middle (ec_ngon.gd).
 
+const NATIVE := preload("res://scripts/core/native.gd")
+
 ## Where objects are made in the code (Morpheas's Code pane - ec_src.gd).
 const EC_SRC := preload("res://scripts/world/ecurve/ec_src.gd")
 const NEUTRAL := 0
@@ -243,6 +245,19 @@ static func adj(o: Dictionary) -> Dictionary:
 	_adj_lock.unlock()
 	if hit is Dictionary:
 		return hit
+	var nat: RefCounted = NATIVE.make(&"AtrTopo")
+	var got: Array = nat.adj([f, np, o.get("ng", PackedInt32Array()), o.get("ngc", PackedInt32Array())]) if nat != null else []
+	var out := {"edge_faces": got[0], "point_faces": got[1], "point_edges": got[2]} if not got.is_empty() else _adj_made(o, np)
+	_adj_lock.lock()
+	if _adj.size() > 256:
+		_adj.clear()
+	_adj[h] = out
+	_adj_lock.unlock()
+	return out
+
+
+## adj worked out (native/src/topo.cpp's the same, step for step - change both; tests/test_native_topo.gd).
+static func _adj_made(o: Dictionary, np: int) -> Dictionary:
 	var ef := {}
 	var pfa: Array = []
 	var pe: Array = []
@@ -275,13 +290,7 @@ static func adj(o: Dictionary) -> Dictionary:
 				var q: PackedInt32Array = pfa[a]
 				q.append(fi)
 				pfa[a] = q
-	var out := {"edge_faces": ef, "point_faces": pfa, "point_edges": pe}
-	_adj_lock.lock()
-	if _adj.size() > 256:
-		_adj.clear()
-	_adj[h] = out
-	_adj_lock.unlock()
-	return out
+	return {"edge_faces": ef, "point_faces": pfa, "point_edges": pe}
 
 
 ## Every edge on two faces (no open rim).
@@ -384,7 +393,11 @@ static func validate(o: Dictionary) -> String:
 			return "ng: %d corners, the counts say %d" % [(o["ng"] as PackedInt32Array).size(), tot]
 	var directed := {}
 	var uses := {}
-	var all := rings(o)
+	var nat: RefCounted = NATIVE.make(&"AtrTopo")   # (every face right: said at once - else found, and said, here)
+	var sound: bool = nat != null and int(nat.sound([p, f, o.get("ng", PackedInt32Array()), o.get("ngc", PackedInt32Array()), EPS])) == 1
+	if sound:
+		uses = adj(o)["edge_faces"]
+	var all := rings(o) if not sound else []
 	for fi in all.size():
 		var c: PackedInt32Array = all[fi]
 		var cn := c.size()

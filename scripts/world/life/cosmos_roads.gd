@@ -712,6 +712,15 @@ static func path(shape: PlanetShape, a: Vector3, b: Vector3, wet := 0.0, fields:
 	if axis.length() < 1e-6:
 		axis = a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT)
 	axis = axis.normalized()
+	var way := PackedVector3Array()   # (native: ways.cpp's road - the grid, the search below; a formula changed in both, tests/test_native_ways.gd)
+	var nat := PlanetShape.NATIVE.make(&"AtrWays") if shape._nat != null and (shape.water == null or shape.water._nat != null) else null
+	if nat != null:
+		if _quit:
+			return way
+		for iu in nu + 1:
+			way.append(a.slerp(b, float(iu) / nu))
+		way = nat.road([shape._nat.handle(), shape.water._nat.handle() if shape.water != null else 0, way, axis, wet, R, cs, su, nv, fields])
+		return _found(shape, way, a, b, wet) if not _quit and not way.is_empty() else PackedVector3Array()
 	var N := (nu + 1) * W
 	var dirs := PackedVector3Array()
 	dirs.resize(N)
@@ -821,13 +830,18 @@ static func path(shape: PlanetShape, a: Vector3, b: Vector3, wet := 0.0, fields:
 		out.append(dirs[k])
 		k = from[k]
 	out.reverse()
+	return _found(shape, out, a, b, wet)
+
+
+## A way found from a to b: its ends right at them - [] where more of it is water than a causeway can cross (`wet` m).
+static func _found(shape: PlanetShape, out: PackedVector3Array, a: Vector3, b: Vector3, wet: float) -> PackedVector3Array:
 	out[0] = a
 	out[out.size() - 1] = b
-	if wet > 0.0:   # (no more water than a causeway can cross)
+	if wet > 0.0:
 		var w := 0.0
 		for i in out.size() - 1:
-			if shut[0] >= 0 and shape.sea in [1, 3] and shape.height(out[i]) < 1.2:
-				w += out[i].distance_to(out[i + 1]) * R
+			if shape.sea in [1, 3] and shape.height(out[i]) < 1.2:
+				w += out[i].distance_to(out[i + 1]) * shape.radius
 		if w > wet:
 			return PackedVector3Array()
 	return out

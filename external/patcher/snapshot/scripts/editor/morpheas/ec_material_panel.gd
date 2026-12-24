@@ -258,6 +258,37 @@ static func recoded(m: Mesh, a: int, b: int) -> ArrayMesh:
 	return out
 
 
+## `m` (all of it wearing material `from`) once for each of materials `nums`: its arrays read once, only the numbers in
+## them changed (the browser's balls: 40 at a time, on a worker).
+static func recoded_many(m: Mesh, from: int, nums: Array) -> Array:
+	var sf: Array = []   # [arrays, the places of the numbers, material]
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s)
+		var at := PackedInt32Array()
+		if arr[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array:
+			var f: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]
+			for i in range(0, f.size(), 4):
+				if int(f[i] + 0.5) == from:
+					at.append(i)
+		sf.append([arr, at, m.surface_get_material(s)])
+	var out: Array = []
+	for n: int in nums:
+		var am := ArrayMesh.new()
+		for e: Array in sf:
+			var arr: Array = (e[0] as Array).duplicate()
+			var has := arr[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array
+			if has:
+				var f: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0].duplicate()
+				var v := float(n)
+				for i in (e[1] as PackedInt32Array):
+					f[i] = v
+				arr[Mesh.ARRAY_CUSTOM0] = f
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, MESHER.FORMAT if has else 0)
+			am.surface_set_material(am.get_surface_count() - 1, e[2])
+		out.append(am)
+	return out
+
+
 ## (the whole-object swap) The model data the part came from, kept in step: its ECO or its model's objects' `mats`.
 func _rename_in_metas(p: MeshInstance3D, a: String, b: String) -> void:
 	var n: Node = p

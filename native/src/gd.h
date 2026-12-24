@@ -14,6 +14,8 @@ double cos(double);
 double tan(double);
 }
 
+inline void *operator new(size_t, void *p) noexcept { return p; }   // (placement: no C++ library)
+
 struct V2 { float x, y; };
 struct V3 {
 	float x, y, z;
@@ -71,16 +73,28 @@ const void *first(const void *packed, GDExtensionVariantType t);   // (its first
 GDExtensionVariantPtr item(const void *array, int64_t i);
 GDExtensionObjectPtr object(GDExtensionConstVariantPtr v);
 bool yes(GDExtensionConstVariantPtr v);   // (a true bool)
+bool is_int(GDExtensionConstVariantPtr v);
+GDExtensionVariantType type(GDExtensionConstVariantPtr v);
+inline V2 vec2(GDExtensionConstVariantPtr v) { return *(const V2 *)inside(v, GDEXTENSION_VARIANT_TYPE_VECTOR2); }
+inline const float *placing(GDExtensionConstVariantPtr v) { return (const float *)inside(v, GDEXTENSION_VARIANT_TYPE_TRANSFORM3D); }   // (its basis's rows, its origin)
 enum Key { KEY_K, KEY_S, KEYS };   // ("k", "s": an ECurve edge record's)
 int64_t field(GDExtensionConstVariantPtr dict, Key k);   // (a Dictionary's whole number, or 0)
 
 // Results.
 void ret_num(GDExtensionVariantPtr r, double v);
 void ret_int(GDExtensionVariantPtr r, int64_t v);
+void ret_vec(GDExtensionVariantPtr r, V3 v);
 // A packed array of `n` made in the (nil) Variant `r`: its elements to write.
 void *make_packed(GDExtensionVariantPtr r, GDExtensionVariantType t, int64_t n);
+// The packed array inside `v` itself (the script's own: they're passed by reference) made longer by `more` -> the first new
+// element, to write; `was`: how long it was.
+void *more(GDExtensionConstVariantPtr v, GDExtensionVariantType t, int64_t more, int64_t *was);
 // An Array of `n` nils made in `r`; its i-th by item(inside(r)).
 void make_array(GDExtensionVariantPtr r, int64_t n);
+// An empty Dictionary made in `r` -> it; the (nil) value of a new key in one: Vector2i(x, y), or a whole number.
+void *make_dict(GDExtensionVariantPtr r);
+GDExtensionVariantPtr slot(void *dict, int x, int y);
+GDExtensionVariantPtr slot(void *dict, int64_t k);
 
 inline double noise(GDExtensionObjectPtr o, V3 p) {
 	const void *a[1] = { &p };

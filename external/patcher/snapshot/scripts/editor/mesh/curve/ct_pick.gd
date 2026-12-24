@@ -199,6 +199,62 @@ static func world_points(n: Node3D) -> PackedVector3Array:
 	return out
 
 
+## Object `n`'s cage in the native library (native/src/shape.cpp, AtrShape: what the scripts below work out, step for step -
+## change both; tests/test_native_cage.gd), standing where `n` does: made once and kept (ct's meta "shapes") till the cage
+## changes. Null: the scripts do it (no library, or the meta "plain").
+func _shape(n: Node3D, o: Dictionary) -> RefCounted:
+	if has_meta("plain"):
+		return null
+	var all: Dictionary = get_meta("shapes") if has_meta("shapes") else {}
+	var id := n.get_instance_id()
+	var key := hash([o.get("p"), o.get("f"), o.get("ng"), o.get("ngc"), o.get("e", {})])
+	var c: Array = all.get(id, [])
+	if c.is_empty() or int(c[0]) != key:
+		var s: RefCounted = (load("res://scripts/core/native.gd") as GDScript).call("make", &"AtrShape")
+		if s == null:
+			return null
+		var rec := ECC.packed(o)
+		if s.setup([o["p"], o["f"], o.get("ng", PackedInt32Array()), o.get("ngc", PackedInt32Array()), rec[0], rec[1], rec[2], rec[3]]) != 1:
+			return null
+		var es: PackedInt32Array = s.edges()
+		var keys: Array[Vector2i] = []
+		keys.resize(es.size() / 2)
+		for i in keys.size():
+			keys[i] = Vector2i(es[i * 2], es[i * 2 + 1])
+		c = [key, s, keys, null]
+		if all.size() > 64:
+			all.clear()
+		all[id] = c
+		set_meta("shapes", all)
+	var g := n.global_transform
+	if c[3] == null or c[3] != g:
+		c[1].place(PackedFloat32Array([g.basis.x.x, g.basis.y.x, g.basis.z.x, g.basis.x.y, g.basis.y.y, g.basis.z.y,
+			g.basis.x.z, g.basis.y.z, g.basis.z.z, g.origin.x, g.origin.y, g.origin.z]))
+		c[3] = g
+	return c[1]
+
+
+## The edges as `n`'s _shape numbers them.
+func _shape_edges(n: Node3D) -> Array:
+	return (get_meta("shapes") as Dictionary)[n.get_instance_id()][2]
+
+
+## The view's camera as AtrShape takes it: [its transform, projection, screen size and near; its place; flat; its axis;
+## everything seen (the wireframe mode)].
+func _shape_cam() -> Array:
+	var cam: Camera3D = ed.view.cam
+	var g := cam.get_camera_transform()
+	var m := cam.get_camera_projection()
+	var v := PackedFloat32Array([g.basis.x.x, g.basis.y.x, g.basis.z.x, g.basis.x.y, g.basis.y.y, g.basis.z.y,
+		g.basis.x.z, g.basis.y.z, g.basis.z.z, g.origin.x, g.origin.y, g.origin.z])
+	for c in 4:
+		for r in 4:
+			v.append(m[c][r])
+	var s := cam.get_viewport().get_visible_rect().size
+	v.append_array([s.x, s.y, cam.near])
+	return [v, cam.global_position, cam.projection == Camera3D.PROJECTION_ORTHOGONAL, cam.global_basis.z, _xray()]
+
+
 ## "Hide edges behind geometry" on (ct_view's occlude_on - its meta read here): the shown geometry that can hide what's
 ## behind it from picking - every visible mesh of the edited objects and their neighbours - as [node, TriangleMesh]
 ## (each mesh's made once, kept on it while its bounds stay). Off: [] (everything pickable, as drawn - see-through).
@@ -282,6 +338,11 @@ func _facing(n: Node3D, wp: PackedVector3Array) -> Dictionary:
 	var cam: Camera3D = ed.view.cam
 	var eye := cam.global_position
 	var out := {}
+	var nat := _shape(n, o)
+	if nat != null:
+		for fi: int in nat.facing(_shape_cam().slice(1)):
+			out[fi] = true
+		return out
 	var xray := _xray()   # (the viewport's wireframe mode: no surfaces - every face seen, its back too)
 	var all := ECO.rings(o)   # (quads, then the knife's triangles and n-gons)
 	for fi in all.size():
@@ -363,6 +424,23 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 	var occ := _occluders()
 	for n: MeshInstance3D in edit_nodes():
 		var o := eco_of(n)
+		var nat := _shape(n, o)
+		if nat != null:
+			var others0: Array = occ.filter(func(e: Array) -> bool: return e[0] != n) if kind >= 2 else []
+			for kd: int in ([0, 1, 2] if kind == 3 else [kind]):
+				var r: Array = nat.hit(_shape_cam() + [at.x, at.y, kd, POINT_PX if kd == 0 else PICK_PX])
+				for i in (r[0] as PackedInt32Array).size():   # (the nearest first: the first one not hidden)
+					var d: float = r[2][i] + (1e6 if kd == 2 else 0.0)   # (a face: behind any vertex or edge)
+					if d >= best_d:
+						break
+					if _occluded(r[3][i], others0 if kd == 2 else occ):
+						continue
+					best_d = d
+					best = {"node": n, "kind": kd, "i": r[0][i], "world": r[3][i]} if kd != 1 else {"node": n, "kind": 1, "e": _shape_edges(n)[r[0][i]], "world": r[3][i]}
+					break
+				if kd < 2 and not best.is_empty():
+					return best
+			continue
 		var wp := world_points(n)
 		var facing := _facing(n, wp)
 		var seen := {}   # (points / edges on a face turned to us)
@@ -504,7 +582,7 @@ func edit_click(h: Dictionary, add := false, loop := false) -> void:
 							P.append(q)
 					ks = []
 				elif ec_kind == 2:
-					for fi in (U.ring(o, k)["faces"] as PackedInt32Array):
+					for fi: int in (U.ring(o, k)["faces"] as Dictionary):
 						if not fi in F:
 							F.append(fi)
 					ks = []
@@ -562,13 +640,18 @@ func box_select(r: Rect2, add := false) -> void:
 	for n: MeshInstance3D in edit_nodes():
 		var o := eco_of(n)
 		var wp := world_points(n)
-		var facing := _facing(n, wp)
+		var inside := {}
+		var nat := _shape(n, o)
+		if nat != null:
+			for i: int in nat.box(_shape_cam() + [r.position.x, r.position.y, r.end.x, r.end.y]):
+				if not _occluded(wp[i], occ):
+					inside[i] = true
+		var facing := _facing(n, wp) if nat == null else {}
 		var seen := {}
 		for fi in facing:
 			for q in ECO.ring(o, fi):
 				seen[q] = true
-		var inside := {}
-		for i in wp.size():
+		for i in (wp.size() if nat == null else 0):
 			if not view.behind(wp[i]) and r.has_point(view.project(wp[i])) and (facing.is_empty() or seen.has(i)) and not _occluded(wp[i], occ):
 				inside[i] = true
 		var s := sel_of(n)

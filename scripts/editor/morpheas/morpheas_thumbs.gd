@@ -47,6 +47,7 @@ func icon(list: ItemList, i: int, key: String, maker: Callable) -> void:
 	var th := _thumbs(list)
 	if key == "" or th == null:
 		return
+	th.know(key, maker)   # (its turntable, drawn when the mouse is first on it)
 	var warm: Node = null   # (the browser's background previews - started by its opening, not here; the one being added counts)
 	if m and m.is_inside_tree() and m.get_tree().root.has_meta("AssetPreviews"):
 		var w: Variant = m.get_tree().root.get_meta("AssetPreviews")
@@ -81,14 +82,39 @@ func _made(l: Array, key: String, tex: Texture2D) -> void:
 	if not is_instance_valid(l[0]):
 		return   # (its list gone - the browser closed: checked before it's typed, a freed one can't be)
 	var list: ItemList = l[0]
-	for i in list.item_count:
-		if str(l[1].call(list.get_item_metadata(i))) == key:
-			list.set_item_icon(i, tex)
+	# (where each key stands in the list, kept: working out every row's key again for each picture made cost 25 ms a frame)
+	for again in 2:
+		var at: Dictionary = list.get_meta("by_key", {})
+		if again == 1 or at.is_empty() or int(at["n"]) != list.item_count:
+			at = {"n": list.item_count, "ms": Time.get_ticks_msec(), "rows": {}}
+			for i in list.item_count:
+				(at["rows"].get_or_add(str(l[1].call(list.get_item_metadata(i))), []) as Array).append(i)
+			list.set_meta("by_key", at)
+			again = 1
+		var rows: Array = at["rows"].get(key, [])
+		if not rows.is_empty() and rows.all(func(i): return str(l[1].call(list.get_item_metadata(i))) == key):
+			for i in rows:
+				list.set_item_icon(i, tex)
+			return
+		if again == 1 or rows.is_empty() and Time.get_ticks_msec() - int(at.get("ms", 0)) < 1000:
+			return   # (not in this list - a list filled again with as many rows: looked at anew once a second)
 
 
 ## A generator's key part: its file's time (changed: pictured again).
 static func stamp(src: String) -> String:
-	return "%d.%s" % [VERSION, str(FileAccess.get_modified_time(src)) if FileAccess.file_exists(src) else "0"]
+	var now := Time.get_ticks_msec()
+	if now - _stamps_at > 1000:   # (each file's time asked once a second: a browser of 1,400 assets asked 6,000 times)
+		_stamps_at = now
+		_stamps = {}
+	var s: String = _stamps.get(src, "")
+	if s == "":
+		s = "%d.%s" % [VERSION, str(FileAccess.get_modified_time(src)) if FileAccess.file_exists(src) else "0"]
+		_stamps[src] = s
+	return s
+
+
+static var _stamps := {}
+static var _stamps_at := -10000
 
 
 ## (Worker) `mesh` as the viewport draws it: plain, or - `custom`, its per-instance data (a plant's size and reach:

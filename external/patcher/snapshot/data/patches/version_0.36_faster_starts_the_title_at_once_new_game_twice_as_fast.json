@@ -3,7 +3,7 @@
  "id": "0.36",
  "title": "Faster starts: the title at once, New game twice as fast",
  "date": "2026-12-17",
- "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124). Then mesh objects, still plants and the rifle's slot (patch 0125). Then the mesh knife and one-click Edit mode (patch 0126). Then n-gons when you edit, and leaving never waits (patch 0127). Then the Automaton, Ships and Palace Rebuilt (patch 0128). Then the Worlds Redesigned (patch 0129). Then a Living World (patch 0130). Then curves Everywhere, and Quick Starts (patch 0131). Then native Code, Lighter Skies and a Flying Title (patch 0132). Then smoother Loading and More Native Code (patch 0133).",
+ "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124). Then mesh objects, still plants and the rifle's slot (patch 0125). Then the mesh knife and one-click Edit mode (patch 0126). Then n-gons when you edit, and leaving never waits (patch 0127). Then the Automaton, Ships and Palace Rebuilt (patch 0128). Then the Worlds Redesigned (patch 0129). Then a Living World (patch 0130). Then curves Everywhere, and Quick Starts (patch 0131). Then native Code, Lighter Skies and a Flying Title (patch 0132). Then smoother Loading and More Native Code (patch 0133). Then a New Loading Screen, New Screens and a Fast Talos (patch 0134).",
  "patches": [
   "0121",
   "0122",
@@ -17,7 +17,8 @@
   "0130",
   "0131",
   "0132",
-  "0133"
+  "0133",
+  "0134"
  ],
  "steps": [
   {
@@ -979,6 +980,80 @@
      "color": "blue",
      "size": 15,
      "delay": 1.05
+    }
+   ]
+  },
+  {
+   "patch": "0134",
+   "title": "Patch 0134 - A New Loading Screen, New Screens and a Fast Talos",
+   "text": "The game opens and loads behind a new loading screen: a progress bar that follows the real work, the step in hand and what it's making, and a world drawn behind it. Every lit screen in the world - terminals, hangars, bridges, warehouses, city walls - now shows its own instrument instead of the same pale-blue radar.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0134\nA New Loading Screen, New Screens and a Fast Talos",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "A new loading screen, and quicker ",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "Every lit screen in the world rede",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "Talos in C++: big models edited wi",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "Talos and its browsers open fast",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      340
+     ],
+     "text": "More of the game in C++",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
     }
    ]
   }

@@ -20,6 +20,7 @@ extends RefCounted
 ##   dome, mast, dish, gun, crate racks.
 ## Plain data throughout: made on worker threads.
 
+const NATIVE := preload("res://scripts/core/native.gd")
 const RING := 28                # points round a smooth fuselage
 const RAMP_SLOPE := 0.44        # rad: a boarding ramp's slope at most
 const HATCH_W := 4.2            # m: a cargo hatch's doorway along the ship (CargoHatch: its leaf) - a container (3 m long, 2.2 wide)
@@ -64,7 +65,16 @@ static func _grp(m: EmpireKit.Mesher) -> void:
 
 ## A fuselage's skin, asked where it is. Stations: {z, hw, top, bot, mid, et, eb} (m).
 class Hull:
-	var st: Array = []
+	var st: Array = []:
+		set(v):
+			st = v
+			sk = NATIVE.make(&"AtrSkin")   # (pt, nrm, hw_at, t_at worked out by the native code - native/src/faces.cpp, the same to the last bit)
+			if sk:
+				var l := PackedFloat64Array()
+				for s: Dictionary in v:
+					l.append_array([s["z"], s["hw"], s["top"], s["bot"], s["mid"], s["et"], s["eb"]])
+				sk.setup(l)
+	var sk: RefCounted = null
 	var n := RING
 
 	func sec(z: float) -> Dictionary:
@@ -96,10 +106,14 @@ class Hull:
 		return Vector3(x, y, s["z"])
 
 	func pt(z: float, t: float) -> Vector3:
+		if sk:
+			return sk.pt(z, t)
 		return at(sec(z), t)
 
 	## The skin's normal there (outward).
 	func nrm(z: float, t: float) -> Vector3:
+		if sk:
+			return sk.nrm(z, t)
 		var e := 0.004
 		var dz := maxf((float(st[st.size() - 1]["z"]) - float(st[0]["z"])) * 0.004, 0.01)
 		var across := pt(z, t + e) - pt(z, t - e)
@@ -124,6 +138,8 @@ class Hull:
 
 	## The skin's half width at height `y`.
 	func hw_at(z: float, y: float) -> float:
+		if sk:
+			return sk.hw_at(z, y)
 		var s := sec(z)
 		var up: bool = y >= float(s["mid"])
 		var e: float = s["et"] if up else s["eb"]
@@ -134,6 +150,8 @@ class Hull:
 
 	## Where round the section its right flank is at height `y` (`t`; its left: 1 - t).
 	func t_at(z: float, y: float) -> float:
+		if sk:
+			return sk.t_at(z, y)
 		var s := sec(z)
 		var up: bool = y >= float(s["mid"])
 		var e: float = s["et"] if up else s["eb"]
@@ -1054,6 +1072,12 @@ static func loft(m: EmpireKit.Mesher, keys: Array, zone: Variant, caps := [true,
 		m.call("ec_loft", keys, zone, caps, g)
 		return
 	var last := keys.size() - 1
+	if m.fa:   # (the native code: the same to the last bit - native/src/faces.cpp)
+		var zs := PackedInt32Array()
+		for i in last:
+			zs.append(int(zone[i] if zone is Array else zone))
+		m.n += m.fa.loft(keys, zs, bool(caps[0]), bool(caps[1]), seg, g, m.tone)
+		return
 	var ps: Array = []
 	var ns: Array = []
 	for k: Array in keys:
@@ -1756,8 +1780,14 @@ static func hatch_clashes(v: PackedVector3Array, keep: Array, skin := [0, 0]) ->
 	var box := AABB()
 	var first := -1
 	var nt := v.size() / 3
+	var own := PackedByteArray()   # (its skin's triangles: 1 - and one more, the end)
+	own.resize(nt + 1)
+	own[nt] = 1
+	for i in range(0, skin.size() - 1, 2):
+		for t in range(maxi(int(skin[i]), 0), mini(int(skin[i + 1]), nt)):
+			own[t] = 1
 	for t in nt + 1:
-		var cut := t == nt or _in_skin(t, skin)
+		var cut := own[t] == 1
 		if not cut and first >= 0:
 			cut = not (seen.has(v[t * 3]) or seen.has(v[t * 3 + 1]) or seen.has(v[t * 3 + 2]))
 		if cut or first < 0:
@@ -1765,7 +1795,7 @@ static func hatch_clashes(v: PackedVector3Array, keep: Array, skin := [0, 0]) ->
 				out.append([box, first, t - first])
 			first = -1
 			seen = {}
-			if t == nt or _in_skin(t, skin):
+			if own[t]:
 				continue
 			first = t
 			box = AABB(v[t * 3], Vector3.ZERO)

@@ -71,6 +71,19 @@ static func info(id: String) -> Dictionary:
 	return ensure(id).get("info", {})
 
 
+## `id`'s facts without its model: from memory, else the facts' own small file beside the scene - {} when it isn't made yet
+## (never made here, nor its scene read: Talos lists every character's materials as it opens).
+static func facts_only(id: String) -> Dictionary:
+	_lock.lock()
+	var got: Dictionary = (_built.get(id, {}) as Dictionary).get("info", {})
+	_lock.unlock()
+	if not got.is_empty():
+		return got
+	var path := cached(id)
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".json")) if path != "" else null
+	return _settled(d) if d is Dictionary else {}
+
+
 ## `id` made: from memory, else from the disk cache, else built (and cached). Safe on any thread.
 static func ensure(id: String) -> Dictionary:
 	if not has(id):

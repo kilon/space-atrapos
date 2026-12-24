@@ -12,6 +12,7 @@ var _t_click := -1
 var _worst := 0.0
 var _long := 0
 var _frames := 0
+var _draw_ms := 0   # (the last frame's draw: the renderer's share of a stall)
 var _stalls: Array = []   # (the longest frames while loading: [ms, at ms, what was on])
 
 
@@ -23,6 +24,8 @@ func _ready() -> void:
 			now = m.ends_with("@now")
 			mode = m.trim_suffix("@now")
 	marks["probe_ready"] = Time.get_ticks_msec()
+	RenderingServer.frame_pre_draw.connect(func(): set_meta("pre", Time.get_ticks_msec()))
+	RenderingServer.frame_post_draw.connect(func(): _draw_ms = Time.get_ticks_msec() - int(get_meta("pre", 0)))
 
 
 func _process(delta: float) -> void:
@@ -32,6 +35,9 @@ func _process(delta: float) -> void:
 	if t - int(get_meta("said", 0)) > 5000:
 		set_meta("said", t)
 		print("load_probe %d ms: %s, scene %s" % [t, str(marks.keys()), sc.name if sc else "-"])
+	if OS.has_environment("ATRAPOS_PROBE_SHOTS") and t - int(get_meta("shot", 0)) > 700 and _draw_ms >= 0 and get_tree().get_frame() > 2:   # (a picture of the screen every 0.7 s: a folder - they slow it)
+		set_meta("shot", t)
+		get_viewport().get_texture().get_image().save_jpg(OS.get_environment("ATRAPOS_PROBE_SHOTS").path_join("%05d.jpg" % t), 0.85)
 	var us := Time.get_ticks_usec()
 	var real := (us - int(get_meta("last_us", us))) / 1000.0   # (the wall clock's: the engine's delta is capped)
 	set_meta("last_us", us)
@@ -42,7 +48,9 @@ func _process(delta: float) -> void:
 			_long += 1
 		_worst = maxf(_worst, ms)
 		if ms > 50.0:
-			_stalls.append([snappedf(ms, 0.1), t - _t_click, _what()])
+			_stalls.append([snappedf(ms, 0.1), t - _t_click, "%s; the draw %d ms" % [_what(), _draw_ms]])
+			if OS.has_environment("ATRAPOS_WARM_LOG"):
+				print("PROBE stall %.0f ms at %d (%s, the draw %d ms)" % [ms, t - _t_click, _what(), _draw_ms])
 	if not marks.has("title") and sc != null and sc.scene_file_path.ends_with("main_menu.tscn"):
 		marks["title"] = t
 		print("@@profile title")   # (tools/load_time.py --profile: the title's time, then the load's)
@@ -51,20 +59,16 @@ func _process(delta: float) -> void:
 			_cached("res://scripts", got)
 			print("PROBE_SCRIPTS " + JSON.stringify(got))
 	if marks.has("title") and not marks.has("boot_gone") and sc != null:   # (the start's loading screen over the title: lifted)
-		var bv := sc.get_node_or_null("BootVeil")
+		var bv := tree.root.get_node_or_null("BootVeil")
 		if bv == null:
 			marks["boot_gone"] = t
 		elif t - int(get_meta("boot_said", 0)) > 1000:
 			set_meta("boot_said", t)
-			var w = bv.get("work")
-			var bj: Array = get_meta("boot_jobs", [])
-			bj.append([t, (w.jobs() as Array).map(func(j): return "%s %s/%s" % [j[1], j[2], j[3]]) if w != null and is_instance_valid(w) else []])
-			set_meta("boot_jobs", bj)
 	if marks.has("title") and not marks.has("title_warm"):
 		var warming := tree.root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd"))
 		if not warming and t - int(marks["title"]) > 200:
 			marks["title_warm"] = t
-	if _t_click < 0 and marks.has("title") and (now or (marks.has("title_warm") and marks.has("boot_gone"))) and t - int(marks["title"]) > 300:
+	if _t_click < 0 and marks.has("title") and (now or (marks.has("title_warm") and marks.has("boot_gone"))) and t - int(marks["title"]) > 300 + int(float(OS.get_environment("ATRAPOS_PROBE_WAIT")) * 1000.0):   # (ATRAPOS_PROBE_WAIT: s at the title first)
 		_t_click = t
 		marks["click"] = t
 		print("@@profile load")   # (tools/load_time.py --profile: the scripts' time from here)
@@ -123,8 +127,8 @@ func _ships() -> Array:   # (pirate visits under way: PirateDirector's)
 
 func _what() -> String:
 	var v := get_tree().root.get_node_or_null("LoadVeil")
-	if v and v.get("_stage") is Label:
-		return str((v.get("_stage") as Label).text)
+	if v:
+		return str(v.call("stage_text"))
 	var sc := get_tree().current_scene
 	return str(sc.name) if sc else ""
 
@@ -146,4 +150,4 @@ func _done() -> void:
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("ATRAPOS_PROBE_SHOT"))
 	print("LOAD_PROBE " + JSON.stringify(out))
 	set_process(false)
-	get_tree().quit()
+	Jobs.quit_when_quiet(get_tree())   # (its workers done first: quit at once, it hung for good now and then)

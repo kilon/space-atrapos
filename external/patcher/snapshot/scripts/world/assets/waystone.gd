@@ -401,11 +401,7 @@ static func _block(m: EmpireKit.Mesher, size: Vector3, xf: Transform3D, zone: in
 	var cs: PackedColorArray = arr[Mesh.ARRAY_COLOR]
 	var to := Transform3D(xf.basis * wide, (a + b) * 0.5)
 	var nb := to.basis.inverse().transposed()
-	for i in vs.size():
-		m.st.set_color(cs[i])
-		m.st.set_normal((nb * ns[i]).normalized())
-		m.st.set_uv(Vector2.ZERO)
-		m.st.add_vertex(to * vs[i])
+	m.copy(vs, ns, cs, PackedVector2Array(), to, nb, true)
 
 
 ## (ECurves) `_block`'s drum on a recorder: `seg` round (`size.z` across before `to` stretches it), its ends filled.

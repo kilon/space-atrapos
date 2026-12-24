@@ -84,6 +84,9 @@ static func _one(path: String, src: String) -> Array:   # [script or null, error
 static func compile(path: String, src: String, debug := false) -> Dictionary:
 	MorpheasDebug.install_logger()
 	var t0 := Time.get_ticks_usec()
+	var was: Variant = _same.get(path) if not debug else null
+	if was is Array and was[0] == src:   # (that very text compiled before: its copy again - an asset opened again, a knob turned)
+		return {"ok": true, "script": was[1], "errors": [], "debug": false, "ms": (Time.get_ticks_usec() - t0) / 1000.0}
 	var r := _one(path, trial_source(src, true))
 	if r[0] == null:
 		r = _one(path, trial_source(src, false))
@@ -98,7 +101,17 @@ static func compile(path: String, src: String, debug := false) -> Dictionary:
 		else:
 			out["debug_error"] = "the debugger couldn't instrument this file (%s): built without it" % str(d[1][0][1] if not d[1].is_empty() else "")
 	out["ms"] = (Time.get_ticks_usec() - t0) / 1000.0
+	if out["ok"] and not debug and (out["errors"] as Array).is_empty():
+		_same[path] = [src, out["script"]]
 	return out
+
+
+## Each file's last copy that compiled: path -> [its text, the copy]. Let go before a hot reload (forget): a copy holds
+## the constants of the scripts it names as they were.
+static var _same := {}
+
+static func forget() -> void:
+	_same = {}
 
 
 ## A compiled copy about to run: kept for the run (see the header).

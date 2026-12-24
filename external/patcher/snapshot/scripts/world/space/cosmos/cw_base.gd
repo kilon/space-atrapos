@@ -96,6 +96,8 @@ func _build() -> void:
 	EmpireHulls.warm(flying)
 	if have_ship or not OS.has_feature("web"):
 		CosmosShipInterior.start_dress(have_ship)
+	var body := CosmosModels.body_ahead()
+	LoadVeil.STEPS.note("sky", 0, 0, str(Galaxy.system(system_id).get("name", "")))
 	noise = await _make_noise()
 	_environment()
 	await _stage()
@@ -115,6 +117,7 @@ func _build() -> void:
 	CosmosPlanet.sites_in(ahead)
 	var where := {}
 	for r: Dictionary in recs:
+		LoadVeil.STEPS.note("worlds", planets.size(), recs.size(), str(r.get("name", "")))
 		var p := CosmosPlanet.new()
 		var at := _orbit_pos(r, where)
 		p.setup(r, noise)
@@ -125,6 +128,7 @@ func _build() -> void:
 		_orbit_body(p, "planet:" + str(r["id"]), Vector3.ZERO, 0.0, clampf(p.radius * 5.0, 6000.0, 20000.0))
 		p.set_sun((star.global_position - p.global_position).normalized())
 		planets.append(p)
+		_town_ahead(p)
 		await _stage()
 	while not Jobs.done(palaces[0]):
 		await _stage()
@@ -134,6 +138,7 @@ func _build() -> void:
 		var st: Dictionary = Galaxy.stations.get(sid, {})
 		if st.is_empty():
 			continue
+		LoadVeil.STEPS.note("stations", stations.size(), (sys.get("stations", []) as Array).size(), str(st.get("name", "")))
 		var host: CosmosPlanet = null   # (a gas giant's floating base: the giant it hangs in)
 		for p: CosmosPlanet in planets:
 			if bool(st.get("floating", false)) and str(p.rec.get("id", "")) == str(st.get("planet", "")):
@@ -182,6 +187,7 @@ func _build() -> void:
 	rf.cosmos = self
 	world.add_child(rf)
 	await _stage()
+	LoadVeil.STEPS.note("ship")
 	if not OS.has_feature("web"):
 		while not (CosmosShip.hull_ready() and CosmosShipInterior.dress_ready()):
 			await _stage()   # (the desktop: a moment - its hull and rooms in before it's shown, no mesh swapped in during play)
@@ -250,6 +256,7 @@ func _build() -> void:
 	target_view.process_priority = 20   # (after the camera's moved)
 	layer.add_child(target_view)
 	await _stage()
+	LoadVeil.STEPS.note("hud")
 	_build_pause_menu()
 	await _stage()
 	await _build_game_hud()
@@ -274,7 +281,9 @@ func _build() -> void:
 	hud.visible = true
 	ship.set_process(not ship_elsewhere)
 	_orbit_watch()   # (the worlds in motion: what's near each carried with it)
+	CosmosModels.body_in(body)
 	built = true
+	LoadVeil.STEPS.note("ground")
 	_resume_on_foot()
 	_update_lod(true)
 	if _may_capture():
@@ -337,6 +346,39 @@ static func _noise_collect() -> Texture3D:
 	t.create(Image.FORMAT_L8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, false, data)
 	_noise = t
 	return t
+
+
+## The town you'll stand by (a save on foot, a new game's start) begun as soon as its world is set up: a worker builds it
+## while the rest goes on - begun with the others, once all was done, it was 1.5 s more under the loading screen.
+func _town_ahead(p: CosmosPlanet) -> void:
+	var on: Dictionary = CosmosGame.extra.get("on_planet", {})
+	var start := str(CosmosGame.extra.get("start", ""))
+	if p.towns.is_empty() or _towns.has(p) or str(p.rec.get("name", "")) != (start if start != "" else str(on.get("planet", ""))):
+		return
+	var at: Array = on.get("at", []) if start == "" else []
+	var best := -1
+	var bd := INF
+	for i in p.towns.size():
+		var s: Dictionary = p.towns[i]
+		var d := INF
+		if at.size() == 3:
+			d = CosmosTown.frame(s, p.radius).origin.distance_to(Vector3(float(at[0]), float(at[1]), float(at[2]))) - float(s.get("r", 200.0))
+		elif str(s.get("kind", "")) == "city" and best < 0:
+			d = 0.0
+		if d < minf(bd, 400.0):
+			bd = d
+			best = i
+	if best < 0:
+		return
+	var list: Array = []
+	list.resize(p.towns.size())
+	var t := CosmosTown.new()
+	t.setup(p, p.towns[best])
+	p.add_child(t)
+	t.transform = CosmosTown.frame(p.towns[best], p.radius)
+	list[best] = t
+	_towns[p] = list
+	t.want(true)
 
 
 func _make_noise() -> Texture3D:

@@ -1013,12 +1013,82 @@ static func _character_entries() -> Array:
 	return out
 
 
+## Is `s` character `id`'s skin as its file has it (not one being edited)?
+static func _skin_saved(s: GDScript, id: String) -> bool:
+	var src := FileAccess.get_file_as_string("res://scripts/world/models/android/skins/%s.gd" % load(CHARACTER_BUILD).skin_name(id))
+	return src != "" and s.source_code in [src, MorpheasCompile.trial_source(src, true), MorpheasCompile.trial_source(src, false)]
+
+
+## Characters in their parts as Morpheas shows them, made once from the code as it's saved and kept on disk (4 s made, a
+## tenth of one read): by the code's own signature (characters.gd) - whatever makes them changed, made anew.
+const SPLITS := "user://cache/characters_split/"
+
+static func _split_file(id: String) -> String:
+	return SPLITS + str(load("res://scripts/world/models/android/characters.gd").signature()) + "/" + id
+
+
+static func _split_kept(s: GDScript, id: String) -> Dictionary:
+	var at := _split_file(id)
+	if not FileAccess.file_exists(at + ".var") or not FileAccess.file_exists(at + ".scn") or not _skin_saved(s, id):
+		return {}
+	var f := FileAccess.open_compressed(at + ".var", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var d: Variant = f.get_var() if f != null else null
+	var ps: Variant = ResourceLoader.load(at + ".scn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) if d is Dictionary else null
+	return {"scene": ps, "info": d["info"], "ecm": d["ecm"]} if ps is PackedScene else {}
+
+
+static func _keep_split(s: GDScript, id: String, made: Dictionary) -> void:
+	if made.is_empty() or made.get("scene") == null or not _skin_saved(s, id):
+		return
+	var at := _split_file(id)
+	for d in DirAccess.get_directories_at(SPLITS) if DirAccess.dir_exists_absolute(SPLITS) else PackedStringArray():   # (what older code made: let go)
+		if d != at.get_base_dir().get_file():
+			for f in DirAccess.get_files_at(SPLITS + d):
+				DirAccess.remove_absolute(SPLITS + d + "/" + f)
+			DirAccess.remove_absolute(SPLITS + d)
+	DirAccess.make_dir_recursive_absolute(at.get_base_dir())
+	if ResourceSaver.save(made["scene"], at + ".tmp.scn", ResourceSaver.FLAG_COMPRESS) != OK:
+		return
+	var f := FileAccess.open_compressed(at + ".tmp.var", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if f == null:
+		return
+	f.store_var({"info": made.get("info", {}), "ecm": made.get("ecm", {})})
+	f.close()
+	DirAccess.rename_absolute(at + ".tmp.scn", at + ".scn")
+	DirAccess.rename_absolute(at + ".tmp.var", at + ".var")
+
+
+## Character `id`'s clips as the game has them, when its skin's code (`s`) is the saved file's: what the game made from that
+## same code is right ({} - edited, or not made yet: solved from the code).
+static func _baked_clips(s: GDScript, id: String) -> Dictionary:
+	if not _skin_saved(s, id):
+		return {}
+	var C: GDScript = load("res://scripts/world/models/android/characters.gd")
+	if not C.ready(id) and C.cached(id) == "":
+		return {}
+	var ps: PackedScene = C.scene(id)
+	var facts: Dictionary = C.info(id)
+	if ps == null or (facts.get("clips", {}) as Dictionary).is_empty():
+		return {}
+	var n := ps.instantiate()
+	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
+	var anims := {}
+	if ap:
+		for a in ap.get_animation_list():
+			anims[str(a)] = (ap.get_animation(a) as Animation).duplicate()   # (the preview sets its loops: not the game's own)
+	n.free()
+	return {"anims": anims, "facts": facts["clips"]} if not anims.is_empty() else {}
+
+
 ## A character made from its skin's code as edited (`s`) in its parts (since 2026-12-22, the user: many objects, each made
 ## ECurves only when it's edited - the game merges them into one, for speed): each drawn as the game draws it, on the one skeleton, with its clips
 ## (the preview plays them: MorpheasAnim - their loops set as the game sets them, Stage3D). Its body alone: its
 ## weapons and carried pieces are entries of their own (Weapons), put on in the game.
 static func _character(s: GDScript, c: Dictionary, id: String) -> Dictionary:
-	var made: Dictionary = load(CHARACTER_BUILD).build(id, s, null, true)
+	var made := _split_kept(s, id)
+	if made.is_empty():
+		made = load(CHARACTER_BUILD).build(id, s, null, true, _baked_clips(s, id))
+		_keep_split(s, id, made)
 	if made.is_empty() or made.get("scene") == null:
 		return {"error": "%s couldn't be made from its code" % id}
 	var em := MorpheasAdaptersWorld._ecm_result(made.get("ecm"), float((made.get("info", {}) as Dictionary).get("stand_m", 1.89)) * 0.7,
@@ -1187,6 +1257,9 @@ static func _rock(s: GDScript, c: Dictionary) -> Dictionary:
 ## piece its own vertices (re-indexed) and the triangles on them - nothing doubled, nothing lost (a triangle goes
 ## with its first vertex: the pieces cut where no triangle crosses). [arrays...] (an empty piece: []).
 static func split_by_vertex(arr: Array, own: PackedInt32Array, n: int) -> Array:
+	var nat: RefCounted = (load("res://scripts/world/looks/skin_blend.gd") as GDScript).call("_nat")
+	if nat and arr[Mesh.ARRAY_INDEX] is PackedInt32Array:
+		return nat.split(arr, own, n, false)
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var ix: Variant = arr[Mesh.ARRAY_INDEX]
 	var remap := PackedInt32Array()
@@ -1219,8 +1292,8 @@ static func split_by_vertex(arr: Array, own: PackedInt32Array, n: int) -> Array:
 				continue
 			var src: Variant = arr[a]
 			var per := 1
-			if src is PackedFloat32Array:
-				per = (src as PackedFloat32Array).size() / maxi(vs.size(), 1)
+			if src is PackedFloat32Array or src is PackedInt32Array or src is PackedByteArray:
+				per = src.size() / maxi(vs.size(), 1)
 			var dst: Variant = src.duplicate()
 			dst.resize(kp.size() * per)
 			for j in kp.size():

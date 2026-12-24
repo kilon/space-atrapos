@@ -179,6 +179,12 @@ static func split(arr: Array, marks: Array) -> Dictionary:
 	if ids.is_empty():
 		ids.append("body")
 	var out := {}
+	var nat: RefCounted = (load("res://scripts/world/looks/skin_blend.gd") as GDScript).call("_nat")
+	if nat and arr[Mesh.ARRAY_INDEX] is PackedInt32Array:
+		var cut: Array = nat.split(arr, owner, ids.size(), true)
+		for pk in ids.size():
+			out[ids[pk]] = cut[pk]
+		return out
 	for pk in ids.size():
 		var remap := PackedInt32Array()
 		remap.resize(n)

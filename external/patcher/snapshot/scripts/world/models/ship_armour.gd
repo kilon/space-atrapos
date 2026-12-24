@@ -162,6 +162,17 @@ static func shell(m: EmpireKit.Mesher, rings: Array, zones: Array, skip := [], c
 	if m.has_method("ec_shell"):   # (a spline cage's recorder: a point a corner, curved edges between - ship_cage.gd)
 		m.call("ec_shell", rings, zones, skip, caps, cap_zone, groove, depth)
 		return
+	if m.fa:   # (the native code: the same to the last bit - native/src/faces.cpp)
+		var ps := PackedVector3Array()
+		var zs := PackedInt32Array()
+		for r: Array in rings:
+			ps.append_array(PackedVector3Array(r))
+		var sides := (rings[0] as Array).size()
+		for i in rings.size() - 1:
+			for j in sides:
+				zs.append(int(zones[i][j]) if zones[i] is Array else int(zones[i]))
+		m.n += m.fa.shell(ps, sides, zs, PackedInt32Array(skip), bool(caps[0]), bool(caps[1]), cap_zone, groove, depth, m.tone, EmpireKit.IRON)
+		return
 	var last := rings.size() - 2
 	var fine: bool = (rings[0] as Array).size() < 8   # (few corners: more points round each)
 	for i in last + 1:

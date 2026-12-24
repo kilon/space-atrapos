@@ -294,7 +294,8 @@ static func build(seed: int) -> Array:
 	_lamp(m, Vector3(4.8, 0.2, 0.2), Vector3(0, 3.35, -L + 4.15), Z.LAMP_OWN)
 	for sx: float in [-1.0, 1.0]:
 		_lamp(m, Vector3(0.2, 3.2, 0.2), Vector3(sx * 2.35, 1.6, -L + 4.15), Z.LAMP_OWN)
-	m.boxat(Vector3(4.4, 3.2, 0.1), Vector3(0, 1.6, -L + 0.15), Z.SCREEN)
+	m.boxat(Vector3(4.4, 3.2, 0.1), Vector3(0, 1.6, -L + 0.15), Z.IRON)
+	m.panel(Vector3(0, 1.75, -L + 0.215), Vector3(1.9, 0, 0), Vector3(0, -1.22, 0), Z.SCREEN, Vector3(0, 0, 1), EmpireKit.scr(EmpireKit.SCR.STAR_MAP))
 	# The glass along both flanks (seen from outside: tinted; from in, culled - the view out).
 	var g := SurfaceTool.new()
 	g.begin(Mesh.PRIMITIVE_TRIANGLES)

@@ -308,6 +308,8 @@ static func cutaway(arrays: Array, y: float) -> Array:
 			keep.append_array([tri[t], tri[t + 1], tri[t + 2]])
 	var out := arrays.duplicate()
 	out[Mesh.ARRAY_INDEX] = keep
+	if keep.is_empty():
+		out[Mesh.ARRAY_VERTEX] = PackedVector3Array()   # (all of it above the cut: nothing to draw, not a surface with no triangles)
 	return out
 
 

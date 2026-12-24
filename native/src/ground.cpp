@@ -5,6 +5,7 @@
 // Threads: the workers read a world while the main thread gives it its towns, its water. Each part (flats, water...) is
 // built whole, then put in place with one atomic write; the old one is kept till the world goes.
 #include "ground.h"
+extern "C" { float atan2f(float, float); float sinf(float); float cosf(float); }
 
 #define LOAD(p) __atomic_load_n(&(p), __ATOMIC_ACQUIRE)
 #define STORE(p, v) __atomic_store_n(&(p), (v), __ATOMIC_RELEASE)
@@ -91,22 +92,23 @@ void Water::setup(const GDExtensionConstVariantPtr *a) {
 	lake_cells = lakes.items.n;
 }
 
-void Water::set_dep(GDExtensionConstVariantPtr v) {
+void Water::set(Dep *&to, GDExtensionConstVariantPtr v) {
 	Dep *d = made<Dep>();
 	d->a.take(v, T_F32);
-	d->old = dep;
-	STORE(dep, d);
+	d->old = to;
+	STORE(to, d);
 }
 
 void Water::drop() {
 	pts.drop(); rid.drop(); hw.drop(); lvl.drop(); reach.drop(); lc_p.drop(); lc_l.drop(); lc_b.drop();
 	lk_level.drop(); lk_depth.drop(); lk_bmax.drop();
 	rivers.drop(); lakes.drop();
-	while (dep) {
-		Dep *o = dep->old;
-		dep->a.drop();
-		gd::mem_free(dep);
-		dep = o;
+	Dep **both[2] = { &dep, &spd };
+	for (Dep **p : both) while (*p) {
+		Dep *o = (*p)->old;
+		(*p)->a.drop();
+		gd::mem_free(*p);
+		*p = o;
 	}
 }
 
@@ -276,6 +278,64 @@ bool Water::covered(V3 d) const {
 		if (sg.z < lerpd(hw[a], hw[b], sg.x) + 1.5) return true;
 	}
 	return false;
+}
+
+double Water::level(V3 d, double wet_x) const {
+	double best = -INF;
+	if (lake_cells) {
+		V3 lf = lake_field(d, qkey(d, lhm));
+		if (lf.z >= 0.0f && lf.x > 0.3) best = lk_level[(int)lf.z];
+	}
+	if (!pts.n) return best;
+	V3 p = d * radius;
+	int idx[NEAR];
+	float dd[NEAR];
+	int n = near(p, qkey(d, hm), idx, dd);
+	for (int q = 0; q < n; q++) {
+		int i = idx[q];
+		double r = hw[i] + STEP;
+		if (dd[q] > r * r) continue;
+		V3 sg = seg(i, p);
+		int a = (int)sg.y, b = a + 1 < pts.n - 1 ? a + 1 : pts.n - 1;
+		if (sg.z < lerpd(hw[a], hw[b], sg.x) * wet_x) best = maxd(best, lerpd(lvl[a], lvl[b], sg.x));
+	}
+	return best;
+}
+
+bool Water::river(V3 d, double *o) const {
+	if (!pts.n) return false;
+	V3 p = d * radius;
+	int idx[NEAR];
+	float dd[NEAR];
+	int n = near(p, qkey(d, hm), idx, dd);
+	double bx = INF;
+	for (int q = 0; q < n; q++) {
+		int i = idx[q];
+		double r = hw[i] + STEP;
+		if (dd[q] > r * r) continue;
+		V3 sg = seg(i, p);
+		int a = (int)sg.y, b = a + 1 < pts.n - 1 ? a + 1 : pts.n - 1;
+		double x = sg.z / lerpd(hw[a], hw[b], sg.x);
+		if (x < 1.0 && x < bx) {
+			bx = x;
+			o[0] = a;
+			o[1] = sg.x;
+			o[2] = x;
+		}
+	}
+	return bx < INF;
+}
+
+int Water::crossing(V3 d) const {
+	if (lake_cells) {
+		V3 lf = lake_field(d, qkey(d, lhm));
+		if (lf.z >= 0.0f && lf.x > 0.5) return 2;
+	}
+	double o[3];
+	if (!river(d, o)) return 0;
+	int a = (int)o[0], b = a + 1 < pts.n - 1 ? a + 1 : pts.n - 1;
+	const Dep *dp = LOAD(dep), *sp = LOAD(spd);
+	return lerpd(dp->a[a], dp->a[b], o[1]) > 0.9 || lerpd(sp->a[a], sp->a[b], o[1]) > 2.2 ? 2 : 1;   // (FORD, RAPID_SPEED)
 }
 
 // --- The ground ------------------------------------------------------------------------------
@@ -720,4 +780,63 @@ void Ground::patch(const GDExtensionConstVariantPtr *in, GDExtensionVariantPtr r
 		for (int32_t x : t) *ix++ = x;
 	}
 	gd::mem_free(pts);
+}
+
+// --- Where the towns go (cosmos_town.gd) ------------------------------------------------------
+
+static V3 turned(V3 v, V3 a, float ang) {   // (Vector3.rotated)
+	V3 sq(a.x * a.x, a.y * a.y, a.z * a.z);
+	float c = cosf(ang), s = sinf(ang), t = 1 - c;
+	V3 r0, r1, r2;
+	r0.x = sq.x + c * (1.0f - sq.x);
+	r1.y = sq.y + c * (1.0f - sq.y);
+	r2.z = sq.z + c * (1.0f - sq.z);
+	float m = a.x * a.y * t, z = a.z * s;
+	r0.y = m - z;
+	r1.x = m + z;
+	m = a.x * a.z * t;
+	z = a.y * s;
+	r0.z = m + z;
+	r2.x = m - z;
+	m = a.y * a.z * t;
+	z = a.x * s;
+	r1.z = m - z;
+	r2.y = m + z;
+	return V3(r0.dot(v), r1.dot(v), r2.dot(v));
+}
+
+void Ground::nine(V3 d, V3 t1, double r, double *o) const {
+	double h = raw(d);
+	o[0] = o[1] = o[2] = h;
+	for (int k = 0; k < 8; k++) {
+		V3 e = turned(t1, d, (float)((double)k * (PI_ * 2.0) / 8.0)) * r * (k % 2 ? 0.6 : 1.0);
+		double hh = raw((d * radius + e).unit());
+		o[0] = mind(o[0], hh);
+		o[1] = maxd(o[1], hh);
+		o[2] += hh;
+	}
+}
+
+static V3 slerp(V3 a, V3 b, float w) {   // (Vector3.slerp)
+	float la = a.len2(), lb = b.len2();
+	V3 ax = a.cross(b);
+	float l = ax.len2();
+	if (la == 0.0f || lb == 0.0f || l == 0.0f) return V3(a.x + (b.x - a.x) * w, a.y + (b.y - a.y) * w, a.z + (b.z - a.z) * w);
+	float s = __builtin_sqrtf(l), sa = __builtin_sqrtf(la), sb = __builtin_sqrtf(lb);
+	ax = V3(ax.x / s, ax.y / s, ax.z / s);
+	float len = sa + (sb - sa) * w, ang = atan2f(a.cross(b).len(), a.dot(b));
+	V3 o = turned(a, ax, ang * w);
+	float k = len / sa;
+	return V3(o.x * k, o.y * k, o.z * k);
+}
+
+double Ground::wet_along(V3 a, V3 b, double L, int64_t n, double stop) const {
+	double wet = 0.0;
+	for (int64_t i = 0; i <= n; i++) {
+		if (raw(slerp(a, b, (float)((double)i / (double)n)).unit()) < 1.2) {
+			wet += L / (double)n;
+			if (wet > stop) return wet;
+		}
+	}
+	return wet;
 }

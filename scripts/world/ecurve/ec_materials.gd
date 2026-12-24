@@ -143,6 +143,9 @@ static var _image: Image
 static var _version := 0
 static var _written := {}      # number -> true: its row is in the table
 static var _grow_due := false
+## Held by whoever reads or fills the table (_image, _written, _table): workers ask for numbers and make materials while the
+## main thread puts rows in - unheld, now and then a crash (2026-12-24). Taken before _lock, never while holding it.
+static var _fill := Mutex.new()
 static var _mats := {}
 
 
@@ -184,9 +187,14 @@ static func number_of(id: String) -> int:
 		_names[n] = id
 		_save_user()
 	_lock.unlock()
-	if _image != null and not _written.has(n):
-		if not _grow_due:   # (once a frame, however many: a camp's four new ones made the whole table four times - 300 ms)
-			_grow_due = true
+	_fill.lock()
+	var missing := _image != null and not _written.has(n)
+	var ask := missing and not _grow_due
+	if ask:
+		_grow_due = true
+	_fill.unlock()
+	if missing:
+		if ask:   # (once a frame, however many: a camp's four new ones made the whole table four times - 300 ms)
 			(func(): _grow()).call_deferred()   # (on the main thread: the rows past the table's end, or never written, put in)
 	return n
 
@@ -550,7 +558,7 @@ static func _empire(id: String) -> Dictionary:
 			return material(id, [layer("flame", {"flicker": 0.0, "beacon": 1.0, "tone": 1.0, "strength": 3.2}, {"channels": ["albedo", "rough", "emit"]})],
 				"opaque", {"albedo": "p:lamp", "rough": 0.3})
 		"empire.screen":
-			return material(id, [layer("screen")], "opaque", {"albedo": Color(0.02, 0.04, 0.06), "rough": 0.08})
+			return material(id, [layer("screen", {"rings": 4.0, "grid": 1.0, "sweep": 1.0, "style": 1.0})], "opaque", {"albedo": Color(0.02, 0.04, 0.06), "rough": 0.08})
 		"empire.leather":
 			var c := Color(0.86, 0.8, 0.7).linear_to_srgb()
 			return material(id, [solid(c, 0.45), _mottle(1.3, 0.4, 0.55), _rough_noise(1.3, 0.65)], "opaque", {"albedo": c, "rough": 0.45})
@@ -874,11 +882,13 @@ static func define(d: Dictionary) -> void:
 	_version += 1
 	_lock.unlock()
 	var n := number_of(id)
+	_fill.lock()
 	if _image != null and n < _image.get_height():
 		_write_row(n, row_of(d))
 		_table.update(_image)
 	elif _image != null:
 		_rebuild()
+	_fill.unlock()
 
 
 ## Whether a material is see-through (the mesher's "glass" family).
@@ -1016,19 +1026,25 @@ static func _tx(r: PackedFloat32Array, texel: int) -> Color:
 ## it's a resource - but `define` updates it, so make it on the main thread first (palette_mat does).
 static func table() -> ImageTexture:
 	if _table == null:
-		_rebuild()
+		_fill.lock()
+		if _table == null:   # (made by another thread meanwhile)
+			_rebuild()
+		_fill.unlock()
 	return _table
 
 
 ## The table made whole.
 static func _rebuild() -> void:
+	_fill.lock()
 	_image = null
 	_written = {}
 	_grow()
+	_fill.unlock()
 
 
 ## The rows not in the table yet put in it (all of them, there being none), the image made taller when it must be.
 static func _grow() -> void:
+	_fill.lock()
 	_grow_due = false
 	_lock.lock()
 	_load()
@@ -1053,6 +1069,7 @@ static func _grow() -> void:
 	else:
 		_table.update(_image)
 	_version += 1
+	_fill.unlock()
 
 
 static func _write_row(n: int, r: PackedFloat32Array) -> void:
@@ -1079,15 +1096,21 @@ static func table_row(n: int) -> PackedFloat32Array:
 ## colours and devices as EmpireKit.mat (LOOKS). Shared: one material a palette.
 static func palette_mat(name := "minoa", kind := "hull") -> ShaderMaterial:
 	var key := name + "|" + kind
-	if _mats.has(key):
-		var had: ShaderMaterial = _mats[key]
+	_fill.lock()
+	var had: ShaderMaterial = _mats.get(key)
+	_fill.unlock()
+	if had != null:
 		if had.get_shader_parameter("noise_tex") == null:   # (made before the world's noise was ready: given it now)
 			var nz: Variant = Cosmos.noise_ready()
 			if nz:
 				had.set_shader_parameter("noise_tex", nz)
 		return had
 	var m := make_palette(name, kind)
+	_fill.lock()
+	if _mats.get(key) != null:   # (another thread's, made meanwhile: one a palette)
+		m = _mats[key]
 	_mats[key] = m
+	_fill.unlock()
 	return m
 
 
@@ -1187,7 +1210,7 @@ static func key_of(name: String, kind: String) -> String:
 static func palette_colours(name: String) -> Dictionary:
 	var L: Dictionary = EmpireKit.look(name)
 	return {"main": L["main"], "accent": L["accent"], "second": L["accent2"], "iron": L["iron"], "steel": L["steel"],
-		"gold": L["gold"], "lamp": L["lamp"], "screen": Color(0.25, 0.65, 1.0), "emblem_ground": L["e_ground"],
+		"gold": L["gold"], "lamp": L["lamp"], "screen": Color(1.0, 0.47, 0.1), "emblem_ground": L["e_ground"],
 		"emblem_ink": L["e_ink"], "frieze_ground": L["f_ground"], "frieze_ink": L["f_ink"]}
 
 
@@ -1265,11 +1288,12 @@ static func undefine(id: String) -> void:
 	_defs.erase(id)
 	_version += 1
 	_lock.unlock()
-	if _image != null:
-		var n := number_of(id)
-		if n < _image.get_height():
-			_write_row(n, row_of(def_of(id)))
-			_table.update(_image)
+	var n := number_of(id)
+	_fill.lock()
+	if _image != null and n < _image.get_height():
+		_write_row(n, row_of(def_of(id)))
+		_table.update(_image)
+	_fill.unlock()
 
 
 ## A definition as JSON-safe data (colours [r, g, b] in sRGB, rounded).

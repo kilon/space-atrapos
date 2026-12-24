@@ -206,13 +206,15 @@ static func make(shape: PlanetShape, stop: Array = [false]) -> PlanetWater:
 					nb[k * 8 + q] = o if o != k else -1
 	# The priority flood: from the sea in, the lowest first - every cell its brim (`fill`),
 	# the cell it was reached from; `order` the way they came (lowest first).
-	var fill := raw.duplicate()
+	var nat := PlanetShape.NATIVE.make(&"AtrWays") if native_make else null
+	var done: Array = nat.flood([raw, nb, dirs, R, stop]) if nat != null else []   # (native: ways.cpp's flood - this and the ways the water goes, below)
+	var fill: PackedFloat32Array = done[0] if nat != null else raw.duplicate()
 	var seen := PackedByteArray()
 	seen.resize(M)
 	var hf := PackedFloat32Array()
 	var hk := PackedInt32Array()
-	var order := PackedInt32Array()
-	for k in M:   # (the sea: its cells by the coast the flood's start, the rest left out)
+	var order: PackedInt32Array = done[1] if nat != null else PackedInt32Array()
+	for k in (M if nat == null else 0):   # (the sea: its cells by the coast the flood's start, the rest left out)
 		if raw[k] < 0.0:
 			seen[k] = 1
 			for q in 8:
@@ -220,7 +222,7 @@ static func make(shape: PlanetShape, stop: Array = [false]) -> PlanetWater:
 				if n >= 0 and raw[n] >= 0.0:
 					_push(hf, hk, raw[k], k)
 					break
-	if hk.is_empty():
+	if hk.is_empty() and order.is_empty():
 		return w
 	while hk.size() > 0:
 		if (order.size() & 511) == 0 and stop[0]:
@@ -241,7 +243,9 @@ static func make(shape: PlanetShape, stop: Array = [false]) -> PlanetWater:
 	var recv := PackedInt32Array()
 	recv.resize(M)
 	recv.fill(-1)
-	for k in M:
+	if nat != null:
+		recv = done[2]
+	for k in (M if nat == null else 0):
 		if raw[k] < 0.0:
 			continue
 		var best := -1
@@ -259,7 +263,9 @@ static func make(shape: PlanetShape, stop: Array = [false]) -> PlanetWater:
 	var acc := PackedInt32Array()
 	acc.resize(M)
 	acc.fill(1)
-	for oi in range(order.size() - 1, -1, -1):
+	if nat != null:
+		acc = done[3]
+	for oi in range((order.size() if nat == null else 0) - 1, -1, -1):
 		var k := order[oi]
 		if recv[k] >= 0:
 			acc[recv[k]] += acc[k]
@@ -971,6 +977,13 @@ func _lakes_pack(dirs: PackedVector3Array, lake_of: PackedInt32Array, nb: Packed
 	for i in lakes.size():
 		lakes[i]["bmax"] = _lk_bmax[i]
 	_lhm = maxi(8, int(2.0 * radius / HCELL))
+	var nat := PlanetShape.NATIVE.make(&"AtrWays") if native_make else null
+	if nat != null:
+		var far := PackedFloat64Array()
+		far.resize(_lc_p.size())
+		far.fill(csize * 1.6)
+		_lc_hash = _unlisted(nat.hash([_lc_p, far, _lhm, radius, _stop]))
+		return
 	var tmp := {}
 	for i in _lc_p.size():
 		if (i & 127) == 0 and _stop[0]:
@@ -987,6 +1000,9 @@ func _lkey(d: Vector3) -> int:
 ## The lakes' field at `d`: x how much it's a lake's (0 the land, 1 well out in it; its
 ## shore at 0.5, wandering), y how far in (cells from the shore), z the lake (-1 none).
 func _lake_field(d: Vector3, key := -1) -> Vector3:
+	var nat := _nat
+	if nat != null and _reads:
+		return nat.lake(d)
 	if _lc_hash.is_empty():
 		return Vector3(0.0, 0.0, -1.0)
 	var l = _lc_hash.get(_lkey(d) if key < 0 else key)
@@ -1042,6 +1058,15 @@ func _hash_build() -> void:
 	_hash = {}
 	_hm = maxi(8, int(2.0 * radius / HCELL))
 	_reach.resize(pts.size())
+	var nat := PlanetShape.NATIVE.make(&"AtrWays") if native_make else null
+	if nat != null:
+		var far := PackedFloat64Array()
+		far.resize(pts.size())
+		for i in pts.size():
+			far[i] = hw[i] + BANK_MAX + STEP * 0.6 + 2.0
+			_reach[i] = far[i]
+		_hash = _unlisted(nat.hash([pts, far, _hm, radius, _stop]))
+		return
 	var tmp := {}
 	for i in pts.size():
 		if (i & 127) == 0 and _stop[0]:
@@ -1051,6 +1076,23 @@ func _hash_build() -> void:
 		_spread(tmp, pts[i], reach, i, _hm)
 	for key in tmp:
 		_hash[key] = PackedInt32Array(tmp[key])
+
+
+## A hash from its three lists (as _listed gives them).
+static func _unlisted(l: Array) -> Dictionary:
+	var out := {}
+	var key: PackedInt32Array = l[0]
+	var num: PackedInt32Array = l[1]
+	var all: PackedInt32Array = l[2]
+	var at := 0
+	for i in key.size():
+		out[key[i]] = all.slice(at, at + num[i])
+		at += num[i]
+	return out
+
+
+static var _reads := ClassDB.class_exists(&"AtrWays")   # (a game started with an older library: AtrWater only carves and wets there)
+static var native_make := true   # (false: the lakes and rivers made by the scripts alone - the tests')
 
 
 ## Item `i` (at planet-local `p`) put in every hash cell (`m` a face side) within `reach` m of it.
@@ -1259,6 +1301,8 @@ func native() -> RefCounted:
 	n.setup([radius, _hm, _lhm, _lc_size, _shore_n, pts, rid, hw, lvl, _reach, _lc_p, _lc_l, _lc_b, _lk_level, _lk_depth, _lk_bmax]
 		+ _listed(_hash) + _listed(_lc_hash))
 	n.set_dep(dep)
+	if _reads:
+		n.set_spd(spd)
 	_nat = n
 	return n
 
@@ -1280,6 +1324,9 @@ static func _listed(h: Dictionary) -> Array:
 ## (the ground may still be over it - a lake's lip), else -INF. `wet_x`: how far
 ## across a river still counts (1 its banks' foot).
 func level(d: Vector3, wet_x := 0.95) -> float:
+	var nat := _nat
+	if nat != null and _reads:
+		return nat.level(d, wet_x)
 	var best := -INF
 	var lf := _lake_field(d)
 	if lf.z >= 0.0 and lf.x > 0.3:
@@ -1334,6 +1381,10 @@ func flow(d: Vector3) -> Vector3:
 func river_at(d: Vector3) -> Dictionary:
 	if pts.is_empty():
 		return {}
+	var nat := _nat
+	if nat != null and _reads:
+		var g: PackedFloat64Array = nat.river(d)
+		return _river(int(g[0]), g[1], g[2]) if g.size() == 3 else {}
 	var p := d * radius
 	var nr := _near(d, p)
 	var out := {}
@@ -1348,10 +1399,15 @@ func river_at(d: Vector3) -> Dictionary:
 		var x := sg.z / lerpf(hw[a], hw[b], sg.x)
 		if x < 1.0 and x < bx:
 			bx = x
-			var v := lerpf(spd[a], spd[b], sg.x)
-			out = {"i": a, "t": sg.x, "x": x, "speed": v, "rapid": smoothstep(RAPID_SPEED - 0.4, RAPID_SPEED + 0.6, v),
-				"level": lerpf(lvl[a], lvl[b], sg.x), "depth": lerpf(dep[a], dep[b], sg.x), "way": (pts[b] - pts[a]).normalized(), "river": rid[a]}
+			out = _river(a, sg.x, x)
 	return out
+
+
+func _river(a: int, t: float, x: float) -> Dictionary:
+	var b := mini(a + 1, pts.size() - 1)
+	var v := lerpf(spd[a], spd[b], t)
+	return {"i": a, "t": t, "x": x, "speed": v, "rapid": smoothstep(RAPID_SPEED - 0.4, RAPID_SPEED + 0.6, v),
+		"level": lerpf(lvl[a], lvl[b], t), "depth": lerpf(dep[a], dep[b], t), "way": (pts[b] - pts[a]).normalized(), "river": rid[a]}
 
 
 ## How wet the ground at `d` is (1 under the water and at its edge, fading up the banks over ~4 m).
@@ -1381,6 +1437,9 @@ func wet(d: Vector3) -> float:
 
 ## Whether `d` is in the water or at its very edge (no plants, rocks, sites there).
 func covered(d: Vector3) -> bool:
+	var nat := _nat
+	if nat != null and _reads:
+		return nat.covered(d) != 0
 	var lf := _lake_field(d)
 	if lf.z >= 0.0 and lf.x > 0.38:
 		return true
@@ -1402,6 +1461,9 @@ func covered(d: Vector3) -> bool:
 ## A road at `d`: 0 dry, 1 a ford (a river shallow enough to wade), 2 deep water (a lake,
 ## a river's deep stretch, its rapids) - CosmosRoads keeps out of that.
 func crossing(d: Vector3) -> int:
+	var nat := _nat
+	if nat != null and _reads:
+		return nat.crossing(d)
 	if lake_at(d) >= 0:
 		return 2
 	var r := river_at(d)
@@ -1444,6 +1506,8 @@ func ford(roads: Array, stop: Array = [false]) -> PackedVector3Array:
 	dep = nd
 	if _nat != null:
 		_nat.set_dep(nd)
+		if _reads:
+			_nat.set_spd(ns)
 	spd = ns
 	fords = out
 	return out
@@ -1456,6 +1520,9 @@ var fords := PackedVector3Array()   # (where the roads ford the rivers: ford())
 func near_water(d: Vector3) -> bool:
 	if pts.is_empty() and _lc_hash.is_empty():
 		return false
+	var nat := _nat
+	if nat != null and _reads:
+		return nat.by(d) != 0
 	var key := _qkey(d, _hm)
 	return _hash.has(key) or _lc_hash.has(key)
 

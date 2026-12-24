@@ -99,6 +99,19 @@ const BOOT_SHADERS := ["building", "creature", "aeromanta", "leaf_flora", "road"
 	"sky_whale", "deposit", "farm", "creature_skin", "underwater_flora", "fish"]   # (18 ms and more each; the lighter ones a frame each, behind the title)
 
 
+## (The start's loading screen: boot_veil.gd) [how many are in, of how many, the one at work] - empty: none being made.
+var boot_shaders: Array = []
+const SHADER_MS := 24   # a frame's share of them under the loading screen (at least one a frame)
+
+
+## The game started the usual way: its first scene is the loading screen (not a tool's script or a scene of its own).
+static func _boots() -> bool:
+	for a in OS.get_cmdline_args():
+		if a in ["-s", "--script"] or a.ends_with(".tscn"):
+			return false
+	return str(ProjectSettings.get_setting("application/run/main_scene", "")).ends_with("boot.tscn")
+
+
 func _boot_shaders() -> void:
 	if DisplayServer.get_name() == "headless" or Settings.on_web() or Engine.has_meta("boot_shaders"):
 		return
@@ -115,8 +128,21 @@ func _boot_shaders() -> void:
 			paths.append("res://shaders/world/" + f)
 	paths += ["res://shaders/outline.gdshader", "res://shaders/outline_mark.gdshader"]
 	Engine.set_meta("boot_shaders", keep)
+	var stepped := _boots()   # (a few a frame, the loading screen drawn between them)
+	if stepped:
+		boot_shaders = [0, first, ""]
+		for i in 4:   # (the screen up first)
+			await get_tree().process_frame
+	var t0 := Time.get_ticks_msec()
 	for i in paths.size():
 		var path: String = paths[i]
+		if stepped and i == first:
+			boot_shaders = [first, first, ""]
+		elif stepped and i < first:
+			boot_shaders = [i, first, path.get_file().get_basename().replace("_", " ")]
+			if Time.get_ticks_msec() - t0 > SHADER_MS:
+				await get_tree().process_frame
+				t0 = Time.get_ticks_msec()
 		if i >= first:
 			await get_tree().process_frame
 		if ResourceLoader.exists(path):
@@ -144,6 +170,7 @@ func _exit_tree() -> void:
 	# (the builds kept for the whole run - the empires' ship designs, your hull and its rooms, the noise,
 	# the planets' maps - collected: a task left in the pool at exit was freed after its script went,
 	# and the game crashed as it closed)
+	load("res://scripts/core/talos_ahead.gd").finish()
 	LATE.finish()   # (quit while the world's code was still coming in: the one at work let finish - never left on its thread)
 	for c: Array in [["EmpireHulls", "finish"], ["CosmosShip", "finish_tasks"], ["CosmosShipInterior", "finish_tasks"], ["Cosmos", "finish_tasks"],
 			["PlanetMapPage", "finish_tasks"], ["CosmosHullGrid", "finish_tasks"]]:

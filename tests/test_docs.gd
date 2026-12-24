@@ -154,7 +154,7 @@ func test_gui_elements_found() -> void:
 			if not found.call(e):
 				bad.append("%s (%s): no %s on it" % [key, wanted[key][e], e])
 	print("  gui screens: %d" % wanted.size())
-	check(bad.is_empty(), "every ::gui element on its screen:\n" + "\n".join(bad))
+	check(bad.is_empty(), "every ::gui element on its screen: " + "; ".join(bad))
 	var dw := tree.root.get_node_or_null("DocWarm")
 	if dw:
 		dw.queue_free()

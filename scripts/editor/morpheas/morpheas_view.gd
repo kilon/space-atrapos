@@ -432,7 +432,11 @@ func _process(dt: float) -> void:
 	var moving := false
 	if not _queue.is_empty():
 		if placed():
-			_add_piece(_queue.pop_front())   # (one mesh a frame)
+			var until := Time.get_ticks_usec() + 5000   # (as many as fit in 5 ms: one a frame was a second for a ship's 58)
+			while not _queue.is_empty():
+				_add_piece(_queue.pop_front())
+				if Time.get_ticks_usec() > until:
+					break
 			if _queue.is_empty():
 				_done_showing()
 		moving = true
