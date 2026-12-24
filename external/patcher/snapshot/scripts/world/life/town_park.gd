@@ -417,7 +417,7 @@ static func _wall(b, r: Rect2, gates: Array, h: float, emp: String, _cold: bool,
 					"minoa":
 						b.horns(top, along_x, CosmosTown.HORNS, 5)
 					"athens", "ionia":
-						b.lathe(top, [Vector2(0.1, 0.0), Vector2(0.22, 0.2), Vector2(0.2, 0.42), Vector2(0.1, 0.5), Vector2(0.14, 0.56)], 7, CosmosTown.PALE if emp == "athens" else CosmosTown.GILT, false)
+						b.pot(top, [Vector2(0.1, 0.0), Vector2(0.22, 0.2), Vector2(0.2, 0.42), Vector2(0.1, 0.5), Vector2(0.14, 0.56)], 7, CosmosTown.PALE if emp == "athens" else CosmosTown.GILT, 0.6)
 					"cyclades":
 						b.dome(top, 0.3, CosmosTown.RED, 0.8)
 			if emp == "mycenae":   # (a great lintel over the gateway)

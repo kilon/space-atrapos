@@ -675,7 +675,7 @@ func _loop(p: AudioStreamPlayer, key: String, want: float, delta: float) -> Audi
 
 # --- The HUD ---------------------------------------------------------------------------------------
 
-## The HUD's depth and pressure, in a giant's air: in the ship's readout beside your health gauge (CosmosHud.
+## The HUD's depth and pressure, in a giant's air: in the ship's readout under your health panel (CosmosHud.
 ## _draw_readout: under its drive, throttle, latitude and heat lines) - the depth under the cloud tops (the
 ## height over them, above), the pressure, and a gauge: the safe layer, your hull's rated depth, where the
 ## pressure turns critical, and you on it. (On foot at a base: none - the ship's readout isn't shown.)
@@ -684,10 +684,9 @@ func draw_hud(hud: CosmosHud, _vs: Vector2) -> void:
 		return
 	var R := planet.radius
 	var k := 1.0
-	var g: Control = cosmos.hud2d.gauge if cosmos.get("hud2d") and cosmos.hud2d.gauge else null
-	var gr := g.get_global_rect() if g else Rect2(80, 60, 180, 180)
 	var ship: CosmosShip = cosmos.ship
-	var at := Vector2(gr.get_center().x + gr.size.x * 0.5 + 36.0, gr.position.y + 6.0 + 34.0 + 32.0 + 22.0 - 20.0 + (22.0 if ship.heat > 0.01 else 0.0))
+	var ro := hud.readout_at()
+	var at := Vector2(ro.x, ro.y + 34.0 + 32.0 + 22.0 - 20.0 + (22.0 if ship.heat > 0.01 else 0.0))
 	var col: Color = hud.ACCENT
 	var word := "SAFE"
 	if state == "strain":

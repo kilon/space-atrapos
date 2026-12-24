@@ -1,102 +1,22 @@
 {
- "command": "publish",
- "start": 1798070134.3751178,
+ "command": "publish change",
+ "start": 1798114216.20231,
  "phases": [
   {
-   "name": "clear the machine",
-   "start": 1798070134.3964689,
-   "end": 1798070187.056065,
+   "name": "draft",
+   "start": 1798114216.223834,
+   "end": 1798114227.0573194,
    "notes": []
   },
   {
-   "name": "tests: whole suite",
-   "start": 1798070187.056065,
-   "end": 1798071684.3896937,
-   "notes": [
-    "the user's playtest open from 02:17 during the suite (tests at nice 19)"
-   ]
-  },
-  {
-   "name": "Talos opening faster (asked mid-publish)",
-   "start": 1798071684.3896937,
-   "end": 1798075438.6532664,
+   "name": "summary",
+   "start": 1798114227.0573194,
+   "end": 1798114231.1614413,
    "notes": []
   },
   {
-   "name": "port the game's slowest code to C++",
-   "start": 1798075438.6532664,
-   "end": 1798075683.4133573,
-   "notes": []
-  },
-  {
-   "name": "tests: whole suite",
-   "start": 1798075683.4133573,
-   "end": 1798077560.1125038,
-   "notes": []
-  },
-  {
-   "name": "fix: what the suite found",
-   "start": 1798077560.1125038,
-   "end": 1798078135.06954,
-   "notes": []
-  },
-  {
-   "name": "loading + memory",
-   "start": 1798078135.06954,
-   "end": 1798078241.1463635,
-   "notes": []
-  },
-  {
-   "name": "fix: the title slow to appear",
-   "start": 1798078241.1463635,
-   "end": 1798078352.2470007,
-   "notes": []
-  },
-  {
-   "name": "frame rate",
-   "start": 1798078352.2470007,
-   "end": 1798078676.8581789,
-   "notes": []
-  },
-  {
-   "name": "paused (the user's time)",
-   "start": 1798078676.8581789,
-   "end": 1798078717.3998692,
-   "notes": [],
-   "paused": true,
-   "was": "frame rate"
-  },
-  {
-   "name": "frame rate",
-   "start": 1798078717.3998692,
-   "end": 1798078820.9719322,
-   "notes": []
-  },
-  {
-   "name": "fix: material table crash",
-   "start": 1798078820.9719322,
-   "end": 1798079102.0402434,
-   "notes": []
-  },
-  {
-   "name": "paused (the user's time)",
-   "start": 1798079102.0402434,
-   "end": 1798079142.5669665,
-   "notes": [],
-   "paused": true,
-   "was": "fix: material table crash"
-  },
-  {
-   "name": "fix: material table crash",
-   "start": 1798079142.5669665,
-   "end": 1798079399.888852,
-   "notes": [
-    "fps: KDE's file indexer took a core for ~18 min (set off by my user-data backup): camp 117-122 -> 132 once it ended"
-   ]
-  },
-  {
-   "name": "publish change",
-   "start": 1798079399.888852,
+   "name": "patch publish",
+   "start": 1798114231.1614413,
    "end": null,
    "notes": []
   }

@@ -30,6 +30,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = dark ? vec3(0.0) : pow(col.rgb, vec3(2.2)) * gain;   // (the colours given in sRGB)
+	ALBEDO = dark ? vec3(0.0) : pow(max(col.rgb, vec3(0.0)), vec3(2.2)) * gain;   // (the colours given in sRGB)
 	ALPHA = dark ? 0.5 * col.a : col.a;
 }

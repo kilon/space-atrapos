@@ -725,18 +725,20 @@ void fragment() {
 		rim = 0.3;
 		back = base * 0.2;
 	} else if (kind == 13) {        // a crystal: ice lit through - or, a fire world's, obsidian with embers in its tip
-		vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		vec3 fn = cross(dFdx(VERTEX), dFdy(VERTEX));
+		fn = dot(fn, fn) > 1e-24 ? normalize(fn) : NORMAL;
+		float tip = clamp(UV.y, 0.0, 1.0);
 		NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
 		float facet = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 		vec3 ice = mix(c2.rgb * vec3(0.3, 0.55, 0.8), mix(c2.rgb, vec3(0.92, 0.97, 1.0), 0.45), smoothstep(0.05, 1.0, UV.y + 0.35 * (n2 - 0.5)));
 		float crackle = smoothstep(0.42, 0.5, abs(fract(n1 * 5.0 + UV.y * 1.7) - 0.5));
 		ice = mix(ice, vec3(0.9, 0.97, 1.0), crackle * 0.3 * mid);
-		vec3 obs = mix(vec3(0.028, 0.025, 0.032), c2.rgb * 0.2, pow(UV.y, 5.0));
+		vec3 obs = mix(vec3(0.028, 0.025, 0.032), c2.rgb * 0.2, pow(tip, 5.0));
 		base = mix(ice * (0.6 + 0.4 * facet), obs, molten);
 		rough = mix(0.06, 0.12, molten);
 		spec = 0.9;
 		back = mix(ice * 0.35, vec3(0.0), molten);
-		emit += mix(c2.rgb * (0.03 + 0.3 * glow) * (0.3 + 0.7 * pow(UV.y, 3.0)), c2.rgb * vec3(1.0, 0.55, 0.3) * (0.25 + 0.35 * min(glow, 1.0)) * pow(UV.y, 7.0), molten);
+		emit += mix(c2.rgb * (0.03 + 0.3 * glow) * (0.3 + 0.7 * pow(tip, 3.0)), c2.rgb * vec3(1.0, 0.55, 0.3) * (0.25 + 0.35 * min(glow, 1.0)) * pow(tip, 7.0), molten);
 	} else if (kind == 14) {        // a vent: rock, its mouth lit by what burns inside
 		float hot = smoothstep(0.72, 0.98, UV.y);
 		base = c1.rgb * (0.5 + 0.6 * grain) * (0.8 + 0.4 * n1) * (1.0 - hot * 0.6);

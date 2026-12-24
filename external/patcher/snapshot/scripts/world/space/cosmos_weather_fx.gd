@@ -51,9 +51,12 @@ const Pace := preload("res://scripts/core/pace.gd")
 
 
 func _process(delta: float) -> void:
+	if process_mode != PROCESS_MODE_PAUSABLE:   # (paused: the rain hangs in the air, its hiss and the wind stop - the Cosmos itself goes on, for Esc)
+		process_mode = PROCESS_MODE_PAUSABLE
 	if cosmos == null or cosmos.get("cam") == null:
 		return
 	# (nothing falling: 30 times a second does; rain, snow or hail about the camera: 60)
+	_carry()
 	delta = Pace.due(self, delta, 30.0 if float(now.get("precip", 0.0)) <= 0.03 else 60.0)
 	if delta <= 0.0:
 		return
@@ -79,6 +82,10 @@ func _process(delta: float) -> void:
 		if k == "hail" or k == "hop":   # (the hailstones, and their hopping on the ground round your feet)
 			on = hail > 0.03 and (k == "hail" or w != null and w.get("deck") == null)
 		var gp: GPUParticles3D = _parts.get(k)
+		if gp and int(gp.get_meta("look", 0)) != WeatherLook.LOOK:   # (its look changed: made again - live code)
+			gp.queue_free()
+			_parts.erase(k)
+			gp = null
 		if on and gp == null:
 			gp = make_particles(k)
 			add_child(gp)
@@ -91,6 +98,7 @@ func _process(delta: float) -> void:
 			_follow(gp, cam, k, hail if k == "hail" or k == "hop" else precip, storm)
 			if k == "rain" or k == "snow":
 				(load("res://scripts/world/life/more_clips.gd") as GDScript).call("precip", gp, k)   # (the rain / snow clip saved in the Animation editor)
+	_veil(cam, precip if falls == "rain" and not wet_eye else 0.0, delta)
 	_lightning(delta, cam, storm if not sheltered else 0.0)
 	_sounds(delta, precip, storm, falls)
 	_sway(delta)
@@ -229,6 +237,10 @@ func _follow(gp: GPUParticles3D, cam: Camera3D, k: String, precip: float, storm:
 	var from := an.affine_inverse() * la   # (where they start from, in the node's frame)
 	if k == "splash" or k == "hop":
 		pm.emission_shape_offset = from
+		var sm := gp.draw_pass_1.surface_get_material(0) as ShaderMaterial
+		if sm:   # (each onto what's under it - a quay, a canal's water below it, a roof - not all as high as your feet)
+			sm.set_shader_parameter("floor_tex", (load("res://scripts/world/space/rain_floor.gd") as GDScript).call("tick", self, k, cosmos.walker, planet, an, la))
+			sm.set_shader_parameter("floor_y", from.y)
 		return
 	# (it leans before the wind there is, gust by gust - a blizzard driven, a cyclone's flat)
 	var blow := Vector3.ZERO
@@ -251,6 +263,57 @@ func _follow(gp: GPUParticles3D, cam: Camera3D, k: String, precip: float, storm:
 	if not pm.direction.is_equal_approx(dir):
 		pm.direction = dir
 	pm.gravity = Vector3(0, -22.0 if fast else -1.2, 0) + blow
+
+
+## Every frame, also those the rest is skipped in: what falls is carried along with the world - it runs metres a frame through
+## space, so left behind for one the rain jumped and its splashes hung over the ground.
+func _carry() -> void:
+	if planet == null or not is_instance_valid(planet):
+		return
+	for k in _parts:
+		var gp: GPUParticles3D = _parts[k]
+		if is_instance_valid(gp) and gp.visible and gp.has_meta("anchor") and int(gp.get_meta("anchor_of", 0)) == planet.get_instance_id():
+			gp.global_transform = planet.global_transform * (gp.get_meta("anchor") as Transform3D)
+			if k == "splash" or k == "hop":
+				(gp.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("to_frame", gp.global_transform.affine_inverse())
+	var v := get_node_or_null("RainVeil") as Node3D
+	if v and v.visible:
+		v.global_position = cosmos.cam.global_position
+
+
+## The rain further off (WeatherLook.rain_veil), standing round you, coming on with how hard it rains; and the light the
+## drops, their splashes and it have from the sky: the shade's own (the Cosmos's ambient), so dim by night.
+const SKY_DAY := 1.25
+const SKY_NIGHT := 0.55           # (the night's shade is lit more than its sky is bright)
+func _veil(cam: Camera3D, precip: float, delta: float) -> void:
+	var v := get_node_or_null("RainVeil") as MeshInstance3D
+	if v and int(v.get_meta("look", 0)) != WeatherLook.LOOK:
+		v.free()
+		v = null
+	var k := move_toward(float(get_meta("veil", 0.0)), precip, delta * 0.5)
+	set_meta("veil", k)
+	if k <= 0.01 or planet == null:
+		if v:
+			v.visible = false
+		return
+	if v == null:
+		v = WeatherLook.rain_veil(cosmos.noise)
+		add_child(v)
+	v.visible = precip > 0.0
+	var env: Environment = cosmos.get("_env")
+	var amb := env.ambient_light_color * env.ambient_light_energy if env else Color(0.3, 0.32, 0.36)
+	var up := (cam.global_position - planet.global_position).normalized()
+	var sky := Vector3(amb.r, amb.g, amb.b) * lerpf(SKY_NIGHT, SKY_DAY, smoothstep(-0.2, 0.25, up.dot(planet.sun_dir)))
+	var pb := planet.global_basis.orthonormalized()
+	var f := up.cross(pb.y if absf(up.dot(pb.y)) < 0.9 else pb.x).normalized()   # (turning with the world, not with you)
+	v.global_transform = Transform3D(Basis(f, up, f.cross(up)), cam.global_position)
+	var m := v.material_override as ShaderMaterial
+	m.set_shader_parameter("sky", sky)
+	m.set_shader_parameter("amount", k)
+	var gale := maxf(float(now.get("wind", 0.0)), minf(float(now.get("air_wind", 0.0)) * 0.6, 0.45))
+	m.set_shader_parameter("lean", v.global_basis.inverse() * (now.get("air_dir", now.get("wind_dir", Vector3.ZERO)) as Vector3) * gale * 1.5)
+	for kind in ["rain", "splash"]:
+		(particle_mat(kind) as ShaderMaterial).set_shader_parameter("sky", sky)
 
 
 ## A storm's lightning: now and then a bolt from the cloud base to the ground, its
@@ -351,7 +414,7 @@ static func make_particles(kind: String) -> GPUParticles3D:
 	return WeatherLook.make_particles(kind)
 
 
-static func particle_mat(kind: String) -> StandardMaterial3D:
+static func particle_mat(kind: String) -> Material:
 	return WeatherLook.particle_mat(kind)
 
 

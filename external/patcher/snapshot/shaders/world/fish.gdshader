@@ -40,7 +40,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(clamp(COLOR.rgb, vec3(0.0), vec3(1.0)), vec3(2.2));   // (0 .. 1: far off the anti-aliasing reads the colour past a face's edge - pow() of less than 0 is no number, over 1 a flash: balls of light in the glow)
 	float part = floor(UV2.y + 0.5);
 	float rough = 0.36;
 	float spec = 0.6;

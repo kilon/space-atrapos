@@ -650,7 +650,7 @@ static func _amphora(m: EmpireKit.Mesher, at: Vector3, h: float) -> void:
 			[EmpireKit.LEATHER, EmpireKit.LEATHER, EmpireKit.ACCENT])
 		return
 	for k in prof.size() - 1:
-		m.cyl(at + Vector3(0, float(prof[k][0]) * h, 0), at + Vector3(0, float(prof[k + 1][0]) * h, 0), float(prof[k][1]) * h, float(prof[k + 1][1]) * h, EmpireKit.LEATHER if k < 2 else EmpireKit.ACCENT, 9, false)
+		m.cyl(at + Vector3(0, float(prof[k][0]) * h, 0), at + Vector3(0, float(prof[k + 1][0]) * h, 0), float(prof[k][1]) * h, float(prof[k + 1][1]) * h, EmpireKit.LEATHER if k < 2 else EmpireKit.ACCENT, 9, k == prof.size() - 2)   # (stoppered: a cargo's)
 
 
 ## A side's oars (`side` -1 port, 1 starboard): looms out over the gunwale through their tholes,

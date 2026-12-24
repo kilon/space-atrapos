@@ -1036,6 +1036,10 @@ func _sync_crt_ui() -> void:
 	_crt_check.set_pressed_no_signal(Settings.crt_on)
 	if _fps_check:
 		_fps_check.set_pressed_no_signal(Settings.fps_counter)
+	_ensure_visor_row()
+	var visor := find_child("VisorSlider", true, false) as HSlider
+	if visor:
+		visor.value = Settings.hud_clear() * 100.0
 	_sync_graphics_pick()
 	for attract in _crt_switches:
 		_crt_switches[attract].set_pressed_no_signal(Settings.crt_attract if attract else Settings.crt_on)
@@ -1179,6 +1183,60 @@ func _build_controls() -> VBoxContainer:
 	_show_controls_groups()
 	_sync_controls()
 	return box
+
+
+## Its row under the FPS counter's, made when missing (a running game's menu).
+func _ensure_visor_row() -> void:
+	var frow := _fps_check.get_parent() if _fps_check else null
+	if frow == null:
+		return
+	var page := frow.get_parent()
+	var vrow := page.get_node_or_null("VisorRow")
+	if vrow == null:
+		vrow = _visor_row()
+		page.add_child(vrow)
+	if vrow.get_index() != frow.get_index() + 1:
+		page.move_child(vrow, frow.get_index() + (1 if vrow.get_index() > frow.get_index() else 0))
+
+
+## How see-through the HUD is on foot (Settings.hud_clear): a slider, its value, a reset; applied at once.
+func _visor_row() -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.name = "VisorRow"
+	r.add_theme_constant_override("separation", 12)
+	var tip := "How see-through the HUD on your visor is on foot (0% = solid, 50% as made)."
+	var lb := UI.label("HUD transparency (on foot)", 20)
+	lb.tooltip_text = tip
+	lb.mouse_filter = Control.MOUSE_FILTER_PASS
+	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(lb)
+	var sl := HSlider.new()
+	sl.name = "VisorSlider"
+	sl.max_value = Settings.HUD_CLEAR_MAX * 100.0
+	sl.step = 5.0
+	sl.custom_minimum_size = Vector2(200, 30)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.tooltip_text = tip
+	r.add_child(sl)
+	var val := UI.label("", 20)
+	val.custom_minimum_size = Vector2(60, 0)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	r.add_child(val)
+	var rs := Button.new()
+	rs.icon = UI.reset_icon()
+	rs.tooltip_text = "Reset to default (%d%%)" % roundi(Settings.HUD_CLEAR * 100.0)
+	rs.custom_minimum_size = Vector2(40, 32)
+	rs.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rs.focus_mode = Control.FOCUS_NONE
+	rs.pressed.connect(func(): sl.value = Settings.HUD_CLEAR * 100.0)
+	r.add_child(rs)
+	var show := func() -> void:
+		val.text = "%d%%" % roundi(sl.value)
+		rs.disabled = is_equal_approx(sl.value, Settings.HUD_CLEAR * 100.0)
+	sl.value = Settings.hud_clear() * 100.0
+	show.call()
+	sl.value_changed.connect(func(v: float): Settings.set_hud_clear(v / 100.0); show.call())
+	return r
 
 
 ## The mouse on foot (Settings.MOUSE): speed, acceleration and smoothing for the normal view and for a scope, and the
@@ -1603,7 +1661,7 @@ func _tabify_settings() -> void:
 	pages[4].add_child(_build_game_settings())
 	pages[5].add_child((load("res://scripts/editor/mesh/curve/cage_prefs.gd") as GDScript).call("build_ui", 20))   # (Talos's Edit mode: vertices, edges, wireframe)
 	_settings_bar = UI.tab_bar(SETTINGS_TABS, show_settings_tab, Color(), true, [
-		"Display      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe window's size, fullscreen, the CRT filter, the frame-rate readout, anti-aliasing.",
+		"Display      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe window's size, fullscreen, the CRT filter, the frame-rate readout, the HUD's transparency on foot, anti-aliasing.",
 		"Text      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe size of each kind of text: the HUD, story dialogue, menus, labels in space.",
 		"Sound      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe volumes: everything, music, sound effects, voices.",
 		"Controls      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nEvery action's key and gamepad button: click one, then press the new key.",
@@ -1647,6 +1705,8 @@ func show_settings_tab(i: int) -> void:
 	for k in _settings_pages.size():
 		_settings_pages[k].visible = k == i
 	_listen_id = ""
+	if i == 0:
+		_ensure_visor_row()
 	if i == 3:
 		_sync_controls()
 	_fit.call_deferred()

@@ -33,7 +33,8 @@ void fragment() {
 		k = exp(-absorb * z_end - extinct * d_end);   // (lost on the way down to it, and on to you)
 		if (dist < 70.0) {
 			// The caustics on what faces up, near.
-			vec3 nview = normalize(cross(dFdx(vpos), dFdy(vpos)));
+			vec3 nview = cross(dFdx(vpos), dFdy(vpos));
+			nview = dot(nview, nview) > 1e-24 ? normalize(nview) : vec3(0.0, 0.0, 1.0);
 			if (dot(nview, vpos) > 0.0) {
 				nview = -nview;
 			}

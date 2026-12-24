@@ -283,7 +283,7 @@ static func _hall(b, e: Dictionary, kind: String, emp: String) -> void:
 	_box(b, e, -1.5, D - 2.95, dy + 0.78, 1.5, D - 2.2, dy + 0.85, CosmosTown.TRIM, false)
 	_box(b, e, -0.9, D - 2.75, dy + 0.85, -0.3, D - 2.4, dy + 0.9, CosmosTown.PALE, false, 2)   # (tablets, a seal)
 	_box(b, e, 0.2, D - 2.8, dy + 0.85, 0.55, D - 2.5, dy + 0.88, CosmosTown.PALE, false, 2)
-	b.lathe(at(e, 0.95, D - 2.6, dy + 0.85), [Vector2(0.06, 0.0), Vector2(0.09, 0.08), Vector2(0.05, 0.16), Vector2(0.06, 0.2)], 7, CosmosTown.GILT, false)
+	b.pot(at(e, 0.95, D - 2.6, dy + 0.85), [Vector2(0.06, 0.0), Vector2(0.09, 0.08), Vector2(0.05, 0.16), Vector2(0.06, 0.2)], 7, CosmosTown.GILT)
 	# (on the back wall over his chair: Minoa's bull-leapers; the others' shield between their hangings)
 	if emp == "minoa":
 		b.hang(CosmosTown.P_BULL, at(e, 0.0, D - 0.17, 2.3), 2.6, 1.3, out_n)
@@ -353,7 +353,7 @@ static func _guardhouse(b, e: Dictionary, kind: String, emp: String) -> void:
 		_box(b, e, u1 - 0.95, D - 2.45, FL, u1 - 0.15, D - 0.3, FL + 0.42, CosmosTown.WOOD, false)
 		_box(b, e, u1 - 0.9, D - 2.3, FL + 0.42, u1 - 0.2, D - 0.45, FL + 0.5, CosmosTown.PALE if i % 2 == 0 else CosmosTown.RED, false, 2)
 		b.solids.append(_aabb(at(e, u1 - 0.95, D - 2.45, FL), at(e, u1 - 0.15, D - 0.3, FL + 0.5)))
-		b.lathe(at(e, u0 + 0.45, D - 0.55, FL), [Vector2(0.15, 0.0), Vector2(0.19, 0.36), Vector2(0.2, 0.38)], 7, CosmosTown.WOOD, false)
+		b.pot(at(e, u0 + 0.45, D - 0.55, FL), [Vector2(0.15, 0.0), Vector2(0.19, 0.36), Vector2(0.2, 0.38)], 7, CosmosTown.WOOD)
 	# The front office: the captain's desk (tablets, a lamp), a rack of spears and shields on the far wall, a bench.
 	var dx := -W * 0.5 + 2.1
 	_box(b, e, dx - 1.1, vp - 3.4, FL, dx + 1.1, vp - 2.7, FL + 0.78, CosmosTown.WOOD)

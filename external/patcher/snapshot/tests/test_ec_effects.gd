@@ -117,8 +117,8 @@ func test_twister_and_weather() -> void:
 	_same(fd, "twister funnel (the game's)", [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2])
 	check_lt(float(_points(fd)), 300.0, "funnel: the cage's points (3 shells of rings of 8)")
 	print("funnel aabb ", _aabb(fd))
-	_same(WeatherLook.rain_mesh(), "rain streak", [], AABB(Vector3(-0.0045, -0.45, -0.0045), Vector3(0.009, 0.9, 0.009)), 0.001)
-	_same(WeatherLook._rain_mesh_of({"strips": 2}), "rain streak (3 strips)", [])
+	_same(WeatherLook.rain_mesh(), "rain streak", [], AABB(Vector3(-0.0045, -0.45, 0), Vector3(0.009, 0.9, 0)), 0.001)
+	_same(WeatherLook._rain_mesh_of({"streak_width": 2.0}), "rain streak (wider)", [])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	_same(WeatherLook.bolt_mesh(Vector3(0, 300, 0), Vector3(20, 0, 0), Vector3(0, 10, 200), rng), "weather bolt", [])

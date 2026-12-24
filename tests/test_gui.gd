@@ -65,6 +65,14 @@ func test_event_log_follows_new_lines() -> void:
 	var el := GameLog.new()
 	el.size = Vector2(440, 220)
 	tree.root.add_child(el)
+	Engine.remove_meta("event_log_min")
+	el._apply_min()
+	check(el.folded() and not (el.get("_text") as Control).visible, "it starts folded to its header")
+	el.toggle()
+	check(not el.folded() and (el.get("_text") as Control).visible, "L opens it")
+	el.toggle()
+	check(el.folded() and el.visible, "L again folds it")
+	el.toggle()
 	for i in 3:
 		await tree.process_frame
 	var t: RichTextLabel = el.get("_text")
@@ -81,3 +89,4 @@ func test_event_log_follows_new_lines() -> void:
 	check(bar.max_value > bar.page, "the log overflows (a scroll bar)")
 	check(bar.value >= bar.max_value - bar.page - 1.0, "at the bottom: the newest line in view (%.0f of %.0f, page %.0f)" % [bar.value, bar.max_value, bar.page])
 	el.free()
+	Engine.remove_meta("event_log_min")

@@ -69,7 +69,7 @@ The wheel moves the camera in and out; all the way in you are in first person at
 
 ::asset minoan_ship pose=flying | Your ship in flight.
 
-Learn to read the screen. The **compass bar** at the top gives your heading. In the **sights**, VEL on the left is your speed and ALT on the right is your height over the nearest world. Beside your health gauge the **readout** names the drive, the throttle, and, near a planet, your latitude and longitude. At the bottom, the flight minimap shows a disc of your ship's own plane with everything near it.
+Learn to read the screen. The **compass bar** at the top gives your heading. In the **sights**, VEL on the left is your speed and ALT on the right is your height over the nearest world. Under your health panel the **readout** names the drive, the throttle, and, near a planet, your latitude and longitude. At the bottom, the flight minimap shows a disc of your ship's own plane with everything near it.
 
 ::demo keys forward back left right boost up down strafe_left use stop centre | Flight controls.
 
@@ -125,7 +125,7 @@ NPC traders fly the same routes with their own cargo and money, and so can you. 
 ::asset ship emp=athens size=trader | A trader of Athens, the kind that flies these routes.
 
 ## t-combat | Combat | keywords: combat, fire, weapons, hardpoints, shields, hull, pirates, raiders, bounty, star, heat, target
-The left button fires your ship's weapons: the ones fitted on its hardpoints, which the number keys pick on the toolbar. With a ship targeted (**T**), a ring shows where to aim to hit it, leading its movement. **Shields** (the blue ring around the health gauge) soak hits and come back a few seconds after the last one; the **hull** (red) does not come back by itself except for a slow mend of half a point a second, which burns fuel. A drained fuel tank means neither returns.
+The left button fires your ship's weapons: the ones fitted on its hardpoints, which the number keys pick on the toolbar. With a ship targeted (**T**), a ring shows where to aim to hit it, leading its movement. **Shields** (the blue bar in the health panel) soak hits and come back a few seconds after the last one; the **hull** (red) does not come back by itself except for a slow mend of half a point a second, which burns fuel. A drained fuel tank means neither returns.
 
 **Pirate raiders** come for you now and then, more often in lawless systems; each one you destroy pays a bounty, in vouchers you hand in at a station's harbour officer. Keep away from the **star**: its heat burns your shields, then your hull.
 

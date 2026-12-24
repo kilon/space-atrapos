@@ -35,7 +35,10 @@ func restyle() -> void:
 ## Neon look for the status panel, bars and game-over box (scene styles).
 func _neon_styles() -> void:
 	add_to_group("neon_restyle")
-	$Status.add_theme_stylebox_override("panel", StyleBoxEmpty.new())   # (the gauge stands on its own: no panel)
+	$Status.add_theme_stylebox_override("panel", StyleBoxEmpty.new())   # (the health panel draws its own)
+	$Status.position = Vector2(0, 6)   # (its left edge on the weather panel's under it)
+	%Message.offset_top = 214.0   # (under the compass's lines)
+	%Message.offset_bottom = 244.0
 	var over := NeonTheme.box(NeonTheme.PINK, NeonTheme.hi_bg(0.94, 0.08), 2, 16, 16)
 	$GameOver/Panel.add_theme_stylebox_override("panel", over)
 	for bar_path in ["Status/Margin/Rows/ShieldRow/ShieldBar", "Status/Margin/Rows/HullRow/HullBar", "Status/Margin/Rows/FuelRow/FuelBar"]:
@@ -89,7 +92,7 @@ func bind(ship: Node2D, data: Node) -> void:
 	# shields (HealthGauge).
 	gauge = HealthGauge.new()
 	gauge.which = "ship"
-	gauge.fuel = func(): return [data.fuel_level(), data.fuel_max(), Shipyard.FUEL_JUMP]   # (the amber ring outside the shield's)
+	gauge.fuel = func(): return [data.fuel_level(), data.fuel_max(), Shipyard.FUEL_JUMP]   # (its third bar)
 	gauge.read = func(): return [ship.hull, ship.max_hull, ship.shields, ship.max_shields]
 	gauge.shape_source = func(): return ship.sprite.texture if is_instance_valid(ship) and ship.sprite else null
 	gauge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -98,7 +101,7 @@ func bind(ship: Node2D, data: Node) -> void:
 	$Status/Margin/Rows/ShieldRow.visible = false
 	$Status/Margin/Rows/HullRow.visible = false
 	$Status/Margin/Rows/CreditsRow.visible = false   # (your drachmas: at stations and in the inventory)
-	$Status/Margin/Rows/FuelRow.visible = false      # (fuel: the gauge's outer ring)
+	$Status/Margin/Rows/FuelRow.visible = false      # (fuel: the gauge's third bar)
 
 
 func bind_missions(missions: Node) -> void:
@@ -213,9 +216,9 @@ func _build_left_column() -> void:
 	add_child(event_log)
 
 
-## Show/hide the event log (L key).
+## The event log opened / folded down to its header, as it starts (F3; L on foot).
 func toggle_event_log() -> void:
-	event_log.visible = not event_log.visible
+	event_log.toggle()
 
 
 ## HUD text uses the "HUD" text size setting.

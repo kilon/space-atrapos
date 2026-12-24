@@ -1270,6 +1270,39 @@ class Builder:
 		else:
 			idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 
+	## An open vessel (a jar, an amphora, a cup, a bucket): the lathe's outside, and its inside - the rim's thickness, the
+	## inner wall down into it, its bottom - `deep`: how far up its height the bottom shows (a jar's: down in the dark).
+	## The dice untouched by the inside: a town stays laid out as it was.
+	func pot(at: Vector3, profile: Array, segs: int, slots, deep := 0.0) -> void:
+		lathe(at, profile, segs, slots, false)
+		var keep := rng.state
+		var sl: int = slots if slots is int else slots[0]
+		var ins := inside_of(profile, deep)
+		var off := Vector3(0, 4, 0)   # (its foot told 4 m lower: none of the painted bands of the outside - building.gdshader - within)
+		var dark := deep > 0.0
+		var n := ins.size() - 1
+		lathe(at - off, ins.map(func(q: Vector2) -> Vector2: return q + Vector2(0, 4)), segs,
+			range(n).map(func(i: int) -> int: return DARK if dark and i >= n - 2 else sl), false)
+		rng.state = keep
+
+	## An open vessel's inside: its outside's `profile` from the lip back down, a wall's thickness in, to its bottom's middle.
+	static func inside_of(profile: Array, deep: float) -> Array:
+		var foot: Vector2 = profile[0]
+		var lip: Vector2 = profile[profile.size() - 1]
+		var t := clampf(lip.x * 0.14, 0.006, 0.05)
+		var y0 := foot.y + maxf(t, (lip.y - foot.y) * deep)
+		var out: Array = [lip, Vector2(lip.x - t, lip.y)]
+		for i in range(profile.size() - 2, -1, -1):
+			var p: Vector2 = profile[i]
+			if p.y > y0:
+				out.append(Vector2(maxf(p.x - t, 0.004), p.y))
+				continue
+			var q: Vector2 = profile[i + 1]
+			out.append(Vector2(maxf(lerpf(p.x, q.x, inverse_lerp(p.y, q.y, y0)) - t, 0.004), y0))
+			break
+		out.append(Vector2(0.0, y0))
+		return out
+
 	## A shape turned on a lathe round the vertical through `at`: `profile` is
 	## [Vector2(radius, height)...] from the bottom up, `segs` round; each
 	## stretch's slot (one for all, or one per stretch). Smooth normals.
@@ -2555,7 +2588,7 @@ class Builder:
 		var R := h * 0.34
 		var pr: Array = [Vector2(R * 0.45, 0.0), Vector2(R * 0.8, h * 0.18), Vector2(R, h * 0.42), Vector2(R * 0.96, h * 0.58),
 			Vector2(R * 0.75, h * 0.8), Vector2(R * 0.5, h * 0.9), Vector2(R * 0.52, h * 0.95), Vector2(R * 0.62, h)]
-		lathe(at, pr, 10, [JAR, JAR, TRIM, JAR, JAR, JAR, TRIM], false)
+		pot(at, pr, 10, [JAR, JAR, TRIM, JAR, JAR, JAR, TRIM], 0.45)
 		solids.append(AABB(at - Vector3(R, 0, R), Vector3(R * 2.0, h, R * 2.0)))
 
 	## What stands on an altar: the Minoans' horns; Athens' and Ionia's gold
@@ -2868,8 +2901,8 @@ class Builder:
 	## An amphora: its foot, its belly, its neck and lip (the lathe) - on a shelf.
 	func _amphora(at: Vector3, h: float) -> void:
 		var R := h * 0.24
-		lathe(at, [Vector2(R * 0.25, 0.0), Vector2(R * 0.75, h * 0.2), Vector2(R, h * 0.45), Vector2(R * 0.8, h * 0.66), Vector2(R * 0.32, h * 0.8),
-			Vector2(R * 0.3, h * 0.94), Vector2(R * 0.42, h)], 8, [JAR, JAR, JAR, TRIM, JAR, JAR], false)
+		pot(at, [Vector2(R * 0.25, 0.0), Vector2(R * 0.75, h * 0.2), Vector2(R, h * 0.45), Vector2(R * 0.8, h * 0.66), Vector2(R * 0.32, h * 0.8),
+			Vector2(R * 0.3, h * 0.94), Vector2(R * 0.42, h)], 8, [JAR, JAR, JAR, TRIM, JAR, JAR], 0.7)
 
 	## A rack of shelves from x0 to x1 along z = zc (0.9 m deep, 2.6 high): posts, three
 	## shelves, crates and amphorae on them - one solid for the lot.

@@ -80,6 +80,7 @@ const ACTIONS := [
 	["build_snap", "Ship and on foot", "Builder: snapping on / off", ["k:Shift+P", "", ""]],
 	["lock", "Ship and on foot", "Lock / unlock a door or gate you built (on foot)", ["k:Y", "", ""]],
 	["tutor", "Game", "Show / hide the tutorial's panel", ["k:F2", "", ""]],
+	["event_log", "Game", "Open / fold the event log (on foot, the landing key too)", ["k:F3", "", ""]],
 	["free_mouse", "Mouse", "Free the mouse (the cursor) / capture it again: this button clicked while right Ctrl is held (alone, freed: a picked asset's menu; a drag turns the camera)", ["m:Right", "", ""]],
 	["pointer", "Mouse", "Free mouse: select (click), steer and look (hold and drag)", ["m:Left", "", ""]],
 	["slot_1", "Toolbar", "Slot 1", ["k:1", "", ""]],

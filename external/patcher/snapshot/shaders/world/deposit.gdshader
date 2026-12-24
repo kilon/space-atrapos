@@ -23,14 +23,16 @@ void vertex() {
 
 void fragment() {
 	float n = texture(noise_tex, v_obj * 0.55).r * 0.6 + texture(noise_tex, v_obj * 2.1).r * 0.4;
-	vec3 fn = normalize(cross(dFdy(v_obj), dFdx(v_obj)));   // (the face's own way, in the deposit's space)
+	vec3 fn = cross(dFdy(v_obj), dFdx(v_obj));
+	fn = dot(fn, fn) > 1e-24 ? normalize(fn) : vec3(0.0, 1.0, 0.0);   // (the face's own way, in the deposit's space)
 	float px = length(fwidth(v_obj));                        // (how much of it a pixel covers: fine detail fades with distance)
 	float near = 1.0 - smoothstep(0.012, 0.05, px);
 	vec3 col;
 	float rough;
 	float met;
 	if (v_crystal > 0.5) {
-		NORMAL = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));   // (flat faces, hard edges: a crystal's)
+		vec3 face_n = cross(dFdx(VERTEX), dFdy(VERTEX));
+		NORMAL = dot(face_n, face_n) > 1e-24 ? normalize(face_n) : NORMAL;   // (flat faces, hard edges: a crystal's)
 		if (dot(NORMAL, VIEW) < 0.0) {
 			NORMAL = -NORMAL;
 		}

@@ -76,7 +76,7 @@ vec3 relief(vec3 nrm, vec3 pos, float h, float amt) {
 	vec3 r2 = cross(nrm, dpx);
 	float det = dot(dpx, r1);
 	vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * amt;
-	return normalize(abs(det) * nrm - g);
+	return normalize(max(abs(det), 1e-12) * nrm - g);
 }
 
 void vertex() {
@@ -143,8 +143,9 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 vert_c = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));   // (at a thin face's edge the anti-aliasing reads it past its ends - far over 1 or under 0: a flash in the glow)
 	vec3 n = normalize(v_n);
-	vec3 base = COLOR.rgb;
+	vec3 base = vert_c;
 	float px = length(fwidth(v_pos));      // (the animal's own units a pixel)
 	float ndv = clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
 	float rough = 0.5;
@@ -172,9 +173,9 @@ void fragment() {
 			float bead = smoothstep(0.6, 1.0, sin(hang * 14.0 - game_time * 2.2));
 			lit = (0.35 + 0.8 * rim * rim + 0.9 * bead) * (1.0 - 0.22 * hang);
 		}
-		base = COLOR.rgb * 0.22;
-		emit = COLOR.rgb * glow * max(lit, 0.0);
-		back = COLOR.rgb * 0.6;
+		base = vert_c * 0.22;
+		emit = vert_c * glow * max(lit, 0.0);
+		back = vert_c * 0.6;
 		rough = 0.14;
 		spec = 0.8;
 	} else if (v_made > 1.5 && v_made < 2.5) {
@@ -184,7 +185,7 @@ void fragment() {
 		float iris = smoothstep(0.2, 0.36, f);
 		float pupil = smoothstep(0.74, 0.84, f);
 		float fibre = vnoise(n * 9.0);
-		base = mix(COLOR.rgb * 0.12, COLOR.rgb * (0.75 + 0.5 * fibre) * mix(0.6, 1.15, smoothstep(0.3, 0.6, f)), iris);   // (darker round its edge)
+		base = mix(vert_c * 0.12, vert_c * (0.75 + 0.5 * fibre) * mix(0.6, 1.15, smoothstep(0.3, 0.6, f)), iris);   // (darker round its edge)
 		base = mix(base, vec3(0.012), pupil);
 		rough = mix(0.4, 0.05, iris);
 		metal = 0.35 * iris * (1.0 - pupil) * float(kind == 0);    // (a fish's: a silvered ring)

@@ -81,6 +81,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if Engine.get_process_frames() % 20 == 0 and cosmos and cosmos.get("hud2d"):   # (the minimap: made when missing)
 		load("res://scripts/world/player/flight_minimap.gd").ensure(cosmos.hud2d, cosmos)
+	if Engine.get_process_frames() % 20 == 15 and cosmos and cosmos.get("hud2d"):   # (the visor it's seen on, on foot: made when missing)
+		load("res://scripts/world/player/hud_visor.gd").ensure(cosmos)
 	if Engine.get_process_frames() % 20 == 5 and cosmos and not has_node("AmmoPanel"):   # (the ammo panel, bottom right: made when missing)
 		load("res://scripts/world/player/ammo_panel.gd").ensure(self, cosmos)
 	if Engine.get_process_frames() % 20 == 10 and cosmos and not has_node("NavList"):   # (the navigation list, left: made when missing)
@@ -103,7 +105,9 @@ func _draw() -> void:
 	_want_compass = false
 	set_meta("want_weather", false)
 	_draw_all()
-	_show_layer(get_node_or_null("WeatherLayer") as Control, bool(get_meta("want_weather")))
+	var wp := get_node_or_null("WeatherPanel") as Control
+	if wp and wp.visible and not bool(get_meta("want_weather")):
+		wp.set_deferred("visible", false)
 	_show_layer(_sights_layer, _want_sights)
 	_show_layer(_sights_dyn, _want_sights)
 	_show_layer(_compass_layer, _want_compass)
@@ -206,21 +210,18 @@ func _draw_all() -> void:
 	_draw_prompt(vs, c)
 	if note != "":
 		var w := _font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-		_text(Vector2(c.x - w * 0.5, 150), note, 26, WARN)
+		_text(Vector2(c.x - w * 0.5, 236), note, 26, WARN)   # (under the compass's lines)
 
 
-## The ship's readout beside its gauge (the 2D HUD's, top left): the drive
+## The ship's readout under its health panel, top left: the drive
 ## (flight, boost, Hyperion's state), the throttle, heat; latitude and longitude
 ## over a planet, the guns and their ammo. (The heading, the speed and the
 ## altitude are the sights' - the compass bar, VEL and ALT.)
 func _draw_readout(tgt: Node3D) -> void:
-	var g: Control = cosmos.hud2d.gauge if cosmos.get("hud2d") and cosmos.hud2d.gauge else null
-	var gr := g.get_global_rect() if g else Rect2(80, 60, 180, 180)
-	var c := gr.get_center()
-	var r := gr.size.x * 0.5 + 6.0
 	var col := WARN if ship.cruise > 0 else ACCENT
-	var x := c.x + r + 30.0
-	var y := gr.position.y + 6.0
+	var ro := readout_at()
+	var x := ro.x
+	var y := ro.y
 	var mode := "BOOST" if ship.boosting else "FLIGHT"
 	if ship.cruise == 2:
 		mode = "HYPERION ON"
@@ -234,6 +235,15 @@ func _draw_readout(tgt: Node3D) -> void:
 		draw_rect(Rect2(x + 40 - 40 * -ship.throttle / CosmosShip.REVERSE, ty, 40 * -ship.throttle / CosmosShip.REVERSE, 6), WARN)
 	draw_line(Vector2(x + 40, ty - 4), Vector2(x + 40, ty + 10), Color(ACCENT, 0.8), 2.0)   # (zero)
 	_text(Vector2(x + 210, ty + 10), "%+d%%" % roundi(ship.throttle * 100.0) if ship.throttle != 0.0 else "0%", 16, WARN if ship.throttle < 0.0 else ACCENT)
+	# (the fuel: how much, a mark at what a jump needs)
+	if CosmosGame.data:
+		var fu: float = CosmosGame.data.fuel_level()
+		var fm: float = maxf(CosmosGame.data.fuel_max(), 1.0)
+		var fc := Color(1.0, 0.35, 0.25) if fu < Shipyard.FUEL_JUMP else ACCENT
+		_text(Vector2(x + 290, y + 22), "FUEL %d / %d" % [floori(fu), ceili(fm)], 16, fc)
+		draw_rect(Rect2(x + 290, ty, 160, 6), Color(fc, 0.15))
+		draw_rect(Rect2(x + 290, ty, 160 * clampf(fu / fm, 0.0, 1.0), 6), fc)
+		draw_line(Vector2(x + 290 + 160 * clampf(Shipyard.FUEL_JUMP / fm, 0.0, 1.0), ty - 3), Vector2(x + 290 + 160 * clampf(Shipyard.FUEL_JUMP / fm, 0.0, 1.0), ty + 9), MINE, 2.0)
 	var line := ty + 32.0
 	var pl: CosmosPlanet = cosmos.nearest_planet(ship.global_position)
 	if pl and ship.global_position.distance_to(pl.global_position) < pl.radius * 3.0:
@@ -245,8 +255,8 @@ func _draw_readout(tgt: Node3D) -> void:
 	if ship.heat > 0.01:
 		var hcol := Color(1.0, 0.75 - ship.heat * 0.5, 0.2)
 		_text(Vector2(x, line), "HEAT %d%%" % roundi(ship.heat * 100.0), 17, hcol)
-		draw_rect(Rect2(x + 90, line - 10, 110, 8), Color(hcol, 0.2))
-		draw_rect(Rect2(x + 90, line - 10, 110 * ship.heat, 8), hcol)
+		draw_rect(Rect2(x + 112, line - 10, 88, 8), Color(hcol, 0.2))
+		draw_rect(Rect2(x + 112, line - 10, 88 * ship.heat, 8), hcol)
 		line += 22.0
 	# Guns and ammo.
 	var kinds := {}
@@ -258,6 +268,20 @@ func _draw_readout(tgt: Node3D) -> void:
 	var missiles: int = CosmosGame.data.count("missile") if CosmosGame.data else 0
 	_text(Vector2(x, line), ", ".join(parts) + ("   Missiles: %d" % missiles if missiles > 0 or ship.guns.any(func(gg): return gg["ammo"] != "") else ""), 16, ACCENT)
 	# (the target: its own window under this - CosmosTargetView)
+
+
+## How far down the top right is taken: the weather panel, the tutorial's under it.
+func right_low() -> float:
+	var y: float = WEATHER_PANEL.low(self)
+	var tp: Control = cosmos.tutor.get("_panel") if cosmos and is_instance_valid(cosmos.get("tutor")) else null
+	return maxf(y, tp.get_global_rect().end.y) if tp and tp.is_visible_in_tree() else y
+
+
+## Where the ship's readout starts: under the health panel.
+func readout_at() -> Vector2:
+	var g: Control = cosmos.hud2d.gauge if cosmos.get("hud2d") and cosmos.hud2d.gauge else null
+	var gr := g.get_global_rect() if g else Rect2(12, 16, 540, 103)
+	return Vector2(gr.position.x + 10.0, gr.end.y + 4.0)
 
 
 ## The jet thrusters' charge (on foot, while it's not full or firing): a bar under the
@@ -423,7 +447,7 @@ func _draw_landing(vs: Vector2, xf: Transform3D, l: Vector3, id: int) -> void:
 	# The panel.
 	var w := 340.0
 	var x0 := vs.x - w - 40.0
-	var y0 := vs.y * 0.5 - 250.0
+	var y0 := minf(maxf(vs.y * 0.5 - 250.0, right_low() + 10.0), vs.y - 560.0)
 	draw_rect(Rect2(x0, y0, w, 470.0), Color(0.02, 0.05, 0.09, 0.86))
 	draw_rect(Rect2(x0, y0, w, 470.0), Color(ACCENT, 0.35), false, 1.5)
 	_text(Vector2(x0 + 16, y0 + 30), "PAD %d" % id, 22, ACCENT)
@@ -810,128 +834,15 @@ func _draw_scan(vs: Vector2, c: Vector2) -> void:
 
 
 
-## The weather where you are (CosmosWeatherFx.now), top left under your gauge:
-## its icon (sun or moon, cloud, rain, a storm's bolt, snow, ash), the
-## temperature (a thermometer), the radioactivity (the trefoil) - on a world, in its air.
-func _paint_weather(l: Control) -> void:
-	_ci = l
-	_weather_lines(size)
-	_ci = self
-
-
-## On a layer of its own, painted WEATHER_HZ times a second, not with the markers' 60: its words and icons hardly change
-## (0.6 ms a painting). Made when missing (live code).
-const WEATHER_HZ := 15.0
+## The weather where you are, top right - on a world, in its air: a panel of its own
+## (weather_panel.gd), made when missing (live code).
+const WEATHER_PANEL := preload("res://scripts/world/player/weather_panel.gd")
 func _draw_weather(_vs: Vector2) -> void:
 	set_meta("want_weather", true)
-	var l := get_node_or_null("WeatherLayer") as Control
-	if l == null:
-		l = Layer.new(_paint_weather)
-		l.name = "WeatherLayer"
-		add_child.call_deferred(l)
-		l.set_anchors_and_offsets_preset.call_deferred(Control.PRESET_FULL_RECT)
-		l.set_deferred("show_behind_parent", true)
-		return
-	if UI.redraw_due(l, WEATHER_HZ):
-		l.queue_redraw()
-
-
-func _weather_lines(vs: Vector2) -> void:
-	var fx = cosmos.get("weather_fx")
-	if fx == null or (fx.now as Dictionary).is_empty() or cosmos.docked:
-		return
-	var w: Dictionary = fx.now
-	var k := vs.y / 1080.0
-	var at := Vector2(22.0 * k, 258.0 * k)   # (under your gauge: clear of the compass bar, over a target's panel)
-	var s := 28.0 * k
-	var st := str(w.get("state", "clear"))
-	var pl: CosmosPlanet = fx.planet
-	var day := true
-	if pl and cam:
-		day = (cam.global_position - pl.global_position).normalized().dot(pl.sun_dir) > -0.05
-	# (its glass, as wide as its words last came to: a strip with a lit rail, clear at its far end)
-	var gw: Vector2 = get_meta("weather_size", Vector2.ZERO)
-	if gw.x > 0.0:
-		var g0 := at - Vector2(10.0, 7.0) * k
-		var g1 := at + gw + Vector2(12.0, 7.0) * k
-		var dark := Color(NeonTheme.BG, 0.72)
-		var fade_x := lerpf(g0.x, g1.x, 0.8)
-		_ci.draw_polygon(PackedVector2Array([g0, Vector2(fade_x, g0.y), Vector2(g1.x, g0.y), g1, Vector2(fade_x, g1.y), Vector2(g0.x, g1.y)]),
-			PackedColorArray([dark, dark, Color(dark, 0.25), Color(dark, 0.25), dark, dark]))
-		_ci.draw_rect(Rect2(g0, Vector2(3.0 * k, g1.y - g0.y)), Color(ACCENT, 0.85))
-		_ci.draw_line(Vector2(g0.x, g1.y), Vector2(fade_x, g1.y), Color(ACCENT, 0.3), 1.0)
-	HudIcons.weather(_ci, at + Vector2(s * 0.5, s * 0.5), s, st, day)
-	var col := ACCENT
-	var txt_y := at.y + s * 0.5 + 7.0
-	var label: String = {"clear": "Clear", "cloudy": "Cloudy", "rain": "Rain", "storm": "Storm", "snow": "Snow",
-		"blizzard": "Blizzard", "ash": "Ash fall", "ash storm": "Ash storm"}.get(st, st.capitalize())
-	if st == "storm" and float(w.get("hail", 0.0)) > 0.4:
-		label = "Hail"
-	elif float(w.get("mist", 0.0)) > 0.35 and (st == "clear" or st == "cloudy"):
-		label = "Mist"
-	if StormIcons.label(w) != "":   # (a twister, a cyclone, a solar storm: their own words)
-		label = StormIcons.label(w)
-		col = WARN if st != "cyclone eye" and st != "solar shadow" else ACCENT
-	_text(Vector2(at.x + s + 8.0, txt_y), label, 17, col)
-	# The temperature.
-	var tx := at.x + s + 8.0 + _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
-	var temp := float(w.get("temp", 15.0))
-	var tc := Color(0.55, 0.8, 1.0) if temp < 0.0 else (WARN if temp > 38.0 else ACCENT)
-	HudIcons.thermo(_ci, Vector2(tx + s * 0.25, at.y + s * 0.5), s, tc, clampf((temp + 40.0) / 100.0, 0.05, 1.0))
-	var ts := "%d°C" % roundi(temp)
-	_text(Vector2(tx + s * 0.55, txt_y), ts, 17, tc)
-	# The radioactivity.
-	var rx := tx + s * 0.55 + _font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
-	var rad := float(w.get("rad", 0.1))
-	var rc := Color(1.0, 0.35, 0.25) if rad > 50.0 else (WARN if rad > 5.0 else ACCENT)
-	HudIcons.trefoil(_ci, Vector2(rx + s * 0.5, at.y + s * 0.5), s * 0.5, rc)
-	var rs := StormIcons.rad_text(rad)
-	_text(Vector2(rx + s + 8.0, txt_y), rs, 17, rc)
-	var after := rx + s + 8.0 + _font.get_string_size(rs, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
-	# The wind: its strength (km/h) and the way it comes from - an arrow turned as it blows as you look (up: at your
-	# back), the compass point it's from; calm - just that.
-	if pl and w.has("air_wind"):
-		var wk := float(w.get("air_wind", 0.0))
-		var kmh := roundi(wk * PlanetWeather.AIR_GALE * 3.6)
-		var wc := WARN if wk > 0.7 else ACCENT
-		var wt := "Calm"
-		var c := Vector2(after + s * 0.5, at.y + s * 0.5)
-		if kmh >= 2:
-			var wdir: Vector3 = pl.dir_world(w.get("air_dir", Vector3.ZERO) as Vector3)
-			var fr := compass_frame(cam.global_position) if cam else []
-			var brg := bearing(fr, wdir) if not fr.is_empty() else -1.0
-			if brg >= 0.0:
-				var a := deg_to_rad(brg - compass_heading())
-				var f := Vector2(sin(a), -cos(a))   # (on the screen: up where it blows ahead of you)
-				var sd := Vector2(-f.y, f.x)
-				var L := s * 0.42
-				_ci.draw_line(c - f * L, c + f * L * 0.35, wc, 2.5 * k, true)
-				_ci.draw_colored_polygon(PackedVector2Array([c + f * L, c + f * L * 0.2 + sd * L * 0.5, c + f * L * 0.2 - sd * L * 0.5]), wc)
-				var pts := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-				wt = "%d km/h %s" % [kmh, pts[int(round(fposmod(brg + 180.0, 360.0) / 45.0)) % 8]]
-			else:
-				wt = "%d km/h" % kmh
-		else:
-			_ci.draw_arc(c, s * 0.3, 0.0, TAU, 20, wc, 2.0 * k, true)
-		_text(Vector2(after + s + 8.0, txt_y), wt, 17, wc)
-		after += s + 8.0 + _font.get_string_size(wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
-	# The sun: how long to its rising and to its setting here (the line under it).
-	if pl:
-		var sun := sun_times(pl)
-		var y2 := at.y + s + 10.0 * k
-		var sx := at.x
-		if cosmos.walker == null:   # (flying: on the same line - under it is the weapon's name)
-			y2 = at.y
-			sx = after + 4.0 * k
-		for e in [[true, sun[0]], [false, sun[1]]]:
-			var ic := Color(1.0, 0.72, 0.3) if e[0] else Color(1.0, 0.5, 0.32)
-			HudIcons.horizon(_ci, Vector2(sx + s * 0.5, y2 + s * 0.5), s, e[0], ic)
-			var tt := ("Sunrise " if e[0] else "Sunset ") + _span(float(e[1]))
-			_text(Vector2(sx + s + 8.0, y2 + s * 0.5 + 7.0), tt, 17, ACCENT)
-			sx += s + 8.0 + _font.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0 * k
-		set_meta("weather_size", Vector2(maxf(after, sx) - at.x - 14.0 * k, y2 + s - at.y))
-	else:
-		set_meta("weather_size", Vector2(after - at.x - 14.0 * k, s))
+	WEATHER_PANEL.ensure(self)
+	var old := get_node_or_null("WeatherLayer")   # (the strip it was: a running game's)
+	if old:
+		old.queue_free()
 
 
 ## The sunrise and the sunset where you stand on `pl`: [seconds to the next rising, seconds to
@@ -1105,7 +1016,7 @@ func _ground_between(a: Vector3, b: Vector3) -> bool:
 
 const SIGHTS_R := 0.15         # (the sights' ring: its radius, a share of the screen's height)
 const COMPASS_R := 0.3         # (the compass bar's scale: the same share)
-const COMPASS_TOP := 22.0
+const COMPASS_TOP := 8.0
 const MASK_LAYER := 1 << 18    # (render layer 19: the ship's meshes, for the mask)
 var _sights_layer: Control     # (the sights' fixed lines)
 var _sights_dyn: Control       # (their moving parts, redrawn with the HUD)
@@ -1293,109 +1204,146 @@ static func _glow_line(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, w: fl
 ## A text centred on `at` (its baseline); `bare`: no dark outline (on the glass, half the cost).
 func _text_c(at: Vector2, s: String, fs: int, col: Color, bare := false) -> void:
 	var p := at - Vector2(_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, 0)
-	if not bare:
-		_text(p, s, fs, col)
-		return
 	if texts != null:
 		texts.append(s)
+	if not bare:   # (its outline fades with it)
+		_ci.draw_string_outline(_font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.7 * col.a * col.a))
 	_ci.draw_string(_font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
-## The compass bar's shape for a screen size: [R, half width, depth, the arch's radius, its centre].
+## The compass bar (2026-12-24, after the user's reference picture, external/refs/hud/compass.png): an armoured arc
+## (hud_frames.gd) with a glass inside, a needle over its middle, the points and their ticks scrolling on the arc in it.
+## What's round you hangs in a lane of its own under the frame, so nothing lies on the letters: marks close together stand
+## side by side, each with a stem to its true bearing on the frame's edge (_spread_marks). Near things are bigger and
+## brighter. What you'd turn back for (KEPT) waits past the end it's nearer to.
+const COMPASS_SPAN := 90.0     # degrees from the middle to the picture's W and E
+const COMPASS_LOOK := 5        # (its fixed lines' version: raised when they change, a running game repaints them)
+const FRAMES := preload("res://scripts/ui/hud_frames.gd")
+const C_PX := 1030.0           # (picture pixels to R: the frame 0.63 of the screen's height wide)
+const C_TOP := 190.0           # (the needle's top, the ticks' line at the middle, the frame's foot there: picture pixels)
+const C_LINE := 354.0
+const C_FOOT := 412.0
+const C_ENDS := 1080.0         # (its tips, from its middle)
+const MINE := Color(1.0, 0.93, 0.78)   # (your own ship's mark, the heading)
+const MARK_GAP := 23.0         # points between two marks' middles
+const MARK_NEAR := 3           # marks side by side at one bearing, at most (the rest: a dot on the line)
+const KEPT := ["fallen", "package"]
+
+
+## The compass bar's shape for a screen size: [R, half width (90 degrees), a picture pixel, its ticks' arc's radius, its centre].
 static func _compass_geo(vs: Vector2) -> Array:
 	var R := vs.y * COMPASS_R
-	var rc := R * 10.0
-	return [R, R * 1.08, R * 0.2, rc, Vector2(vs.x * 0.5, COMPASS_TOP + rc)]
+	var s := R / C_PX
+	var rc := 5526.0 * s
+	return [R, 883.0 * s, s, rc, Vector2(vs.x * 0.5, COMPASS_TOP + (C_LINE - C_TOP) * s + rc)]
 
 
-## The compass bar's fixed lines: an arched band of glass, its edges, the ends' hooks turned up,
-## the notch, the heading's box on the lower edge.
+## How clear a thing `dx` points from the middle is drawn: whole, then fading out at the glass's ends.
+static func _compass_fade(dx: float, half: float) -> float:
+	return 1.0 - smoothstep(1.0, 1.07, absf(dx) / half)
+
+
+## The compass bar's fixed part: its frame, painted once into a texture.
 func _paint_compass(l: Control) -> void:
-	var g := _compass_geo(l.size)
-	var R: float = g[0]
-	var th: float = g[2]
-	var rc: float = g[3]
-	var o: Vector2 = g[4]
-	var span := asin(float(g[1]) / rc)
-	var a0 := -PI * 0.5 - span
-	var a1 := -PI * 0.5 + span
-	var rb := rc - th
-	l.draw_arc(o, rc - th * 0.5, a0, a1, 32, Color(0.05, 0.02, 0.0, 0.7), th)   # (the glass)
-	l.draw_arc(o, rc - th * 0.5, a0, a1, 32, Color(ACCENT, 0.07), th)
-	l.draw_arc(o, rc, a0, a1, 32, Color(ACCENT, 0.45), 1.5)
-	_glow_arc(l, o, rb, a0, a1, 32, ACCENT, 2.0)
-	for sgn: float in [-1.0, 1.0]:
-		var e := o + Vector2.from_angle(-PI * 0.5 + span * sgn) * rb
-		var p1 := e + Vector2(sgn * R * 0.05, R * 0.02)
-		var p2 := p1 + Vector2(sgn * R * 0.04, -R * 0.025)
-		var p3 := p2 + Vector2(0, -R * 0.09)
-		l.draw_polyline(PackedVector2Array([e, p1, p2, p3]), Color(ACCENT, 0.18), 8.0)
-		l.draw_polyline(PackedVector2Array([e, p1, p2, p3]), ACCENT, 2.0)
-	var box := _compass_box(l.size)
-	var n0 := Vector2(o.x, COMPASS_TOP + th * 0.62)
-	_glow_line(l, n0, Vector2(o.x, box.position.y), ACCENT, 1.5)
-	l.draw_colored_polygon(PackedVector2Array([n0 + Vector2(-5, 6), n0 + Vector2(5, 6), n0]), ACCENT)
-	l.draw_rect(box.grow(3.0), Color(ACCENT, 0.12))
-	l.draw_rect(box, Color(0.06, 0.02, 0.0, 0.85))
-	l.draw_rect(box, ACCENT, false, 2.0)
+	var s: float = _compass_geo(l.size)[2]
+	if not l.material is CanvasItemMaterial:
+		l.material = FRAMES.material()
+	var r: Rect2 = FRAMES.COMPASS
+	l.draw_texture_rect(FRAMES.texture(self, "compass", COMPASS_LOOK), Rect2(Vector2(l.size.x * 0.5 + (r.position.x - FRAMES.MID) * s, COMPASS_TOP + (r.position.y - C_TOP) * s), r.size * s), false)
 
 
+## The frame's foot `dx` points from the middle, and the way out of the arc there.
+static func _compass_foot(g: Array, dx: float) -> Array:
+	var dir := Vector2.from_angle(-PI * 0.5 + dx / float(g[3]))
+	var q := dx / float(g[1])
+	return [(g[4] as Vector2) + dir * (float(g[3]) - (C_FOOT - C_LINE + 26.0 * q * q) * float(g[2])), dir]
+
+
+## Where the heading's number stands, under the frame and the marks' lane.
 static func _compass_box(vs: Vector2) -> Rect2:
 	var R := vs.y * COMPASS_R
-	var bw := R * 0.26
-	var bh := R * 0.1
-	return Rect2(vs.x * 0.5 - bw * 0.5, COMPASS_TOP + R * 0.2 - bh * 0.3, bw, bh)
+	return Rect2(vs.x * 0.5 - R * 0.13, COMPASS_TOP + (C_FOOT - C_TOP) * R / C_PX + 27.0, R * 0.26, 28.0)
 
 
-## The compass bar's moving parts: the headings scrolling on it (letters every 45°, ticks every
-## 5°, 135° either side), the heading in its box.
+## The compass bar's moving parts: the points scrolling in it (N, E, S, W large, those between smaller; a tick every 3
+## degrees, a tall one every 15), the marks, the heading under them, then where you are and what you face.
 func _draw_compass(vs: Vector2, hd: float) -> void:
+	if _compass_layer and int(_compass_layer.get_meta("look", 0)) != COMPASS_LOOK:
+		_compass_layer.set_meta("look", COMPASS_LOOK)
+		_compass_layer.queue_redraw()
 	_compass_world = _world_at(_compass_at())
 	var on_world := _compass_world != null
 	var g := _compass_geo(vs)
 	var half: float = g[1]
-	var th: float = g[2]
+	var s: float = g[2]
 	var rc: float = g[3]
 	var o: Vector2 = g[4]
-	var rb := rc - th
-	var ppd := half * 0.94 / 135.0
+	var ppd := half / COMPASS_SPAN
 	var ticks := PackedVector2Array()
-	var k := ceili((hd - 135.0) / 5.0) * 5
-	while k <= hd + 135.0:
+	var cols := PackedColorArray()
+	var line := PackedVector2Array()
+	for i in 25:
+		line.append(o + Vector2.from_angle(-PI * 0.5 + lerpf(-1.04, 1.04, i / 24.0) * half / rc) * rc)
+	draw_polyline(line, Color(FRAMES.DEEP, 0.9), 1.2, true)
+	var k := ceili((hd - COMPASS_SPAN * 1.06) / 3.0) * 3
+	while k <= hd + COMPASS_SPAN * 1.06:
 		var dx := (k - hd) * ppd
-		var dir := Vector2.from_angle(-PI * 0.5 + dx / rc)
+		var fade := _compass_fade(dx, half)
 		var m := posmod(k, 360)
-		var len := th * (0.32 if m % 45 == 0 else (0.2 if m % 15 == 0 else 0.11))
-		ticks.append(o + dir * (rb + 2.0))
-		ticks.append(o + dir * (rb + 2.0 + len))
-		if m % 45 == 0:
-			# (on a world its compass points; in space no north - the yaw's degrees)
-			var lbl: String = (["N", "NE", "E", "SE", "S", "SW", "W", "NW"][m / 45]) if on_world else "%03d" % m
-			var fade := clampf(1.6 - absf(dx) / half * 1.6, 0.0, 1.0)
-			_text_c(o + dir * (rb + th * 0.38), lbl, 20 if on_world else 17, Color(WARN if m == 0 and on_world else ACCENT, fade), true)
-		k += 5
-	draw_multiline(ticks, Color(ACCENT, 0.8), 1.0)
-	_compass_marks(o, rb, th, half, ppd, rc, hd)
+		if fade > 0.04:
+			var dir := Vector2.from_angle(-PI * 0.5 + dx / rc)
+			var main := m % 90 == 0
+			var big := m % (45 if on_world else 30) == 0
+			var up := 14.0 if main else (42.0 if big else (34.0 if m % 15 == 0 else 17.0))
+			ticks.append(o + dir * (rc - (24.0 if main else 0.0) * s))
+			ticks.append(o + dir * (rc + up * s))
+			cols.append(Color(FRAMES.ORANGE, fade * (1.0 if big or m % 15 == 0 else 0.75)))
+			if big:
+				var word: String = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][m / 45] if on_world else "%03d" % m
+				var fs := (27 if on_world else 20) if main else 15
+				_compass_word(o + dir * (rc + (20.0 if main else 50.0) * s), dx / rc, word, fs, Color(1.0, 0.8, 0.4, fade) if m == 0 and on_world else Color(FRAMES.ORANGE, fade), main)
+		k += 3
+	if not ticks.is_empty():
+		draw_multiline_colors(ticks, cols, 1.6)
+	_compass_marks(g, ppd, hd)
+	var lined := lined_up_mark(hd, _marks)
 	var box := _compass_box(vs)
-	var gold := Color(1.0, 0.85, 0.6)
-	var below := box.end.y + 22.0
+	var y := box.position.y + 22.0
 	if on_world:
-		_text_c(Vector2(o.x, box.position.y + box.size.y * 0.5 + 8.0), "%03d°" % (roundi(hd) % 360), 22, gold, true)
+		_text_c(Vector2(o.x + 4.0, y), "%03d°" % (roundi(hd) % 360), 25, MINE)
 		# (where you are on it: latitude and longitude)
 		var u := _compass_world.to_local(_compass_at()).normalized()   # (its own frame: fixed to its ground)
 		var lat := rad_to_deg(asin(clampf(u.y, -1.0, 1.0)))
 		var lon := rad_to_deg(atan2(u.x, u.z))
-		_text_c(Vector2(o.x, below), "%.2f° %s   %.2f° %s" % [absf(lat), "N" if lat >= 0.0 else "S", absf(lon), "E" if lon >= 0.0 else "W"], 16, ACCENT, true)
+		_text_c(Vector2(o.x, y + 20.0), "%.2f° %s   %.2f° %s" % [absf(lat), "N" if lat >= 0.0 else "S", absf(lon), "E" if lon >= 0.0 else "W"], 14, Color(ACCENT, 0.9))
 	else:
 		# (in space: the yaw round the system's plane and the pitch off it)
 		var fwd := -ship.global_basis.z if cosmos.walker == null else -cam.global_basis.z
 		var pitch := rad_to_deg(asin(clampf(fwd.normalized().y, -1.0, 1.0)))
-		_text_c(Vector2(o.x, box.position.y + box.size.y * 0.5 + 8.0), "Y %03d°" % (roundi(hd) % 360), 20, gold, true)
-		_text_c(Vector2(o.x, below), "P %+d°" % roundi(pitch), 18, gold, true)
-	# (a mark lined up with the heading: its name and how far)
-	var lined := lined_up_mark(hd)
+		_text_c(Vector2(o.x, y), "Y %03d°" % (roundi(hd) % 360), 22, MINE)
+		_text_c(Vector2(o.x, y + 20.0), "P %+d°" % roundi(pitch), 16, Color(MINE, 0.9))
+	# (a mark lined up with the heading: its name and how far - a long one on two lines, clear of the weather panel)
 	if not lined.is_empty():
-		_text_c(Vector2(o.x, below + 24.0), "%s  -  %s" % [lined[7], _dist(float(lined[4]))], 18, lined[2], true)
+		var name := str(lined[7])
+		var far := _dist(float(lined[4]))
+		if _font.get_string_size(name + "  -  " + far, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x < 260.0:
+			_text_c(Vector2(o.x, y + 43.0), "%s  -  %s" % [name, far], 18, Color(lined[2], 1.0))
+		else:
+			_text_c(Vector2(o.x, y + 43.0), name, 16, Color(lined[2], 1.0))
+			_text_c(Vector2(o.x, y + 63.0), far, 16, Color(lined[2], 1.0))
+
+
+## A point's letters on the arc, turned with it (`glow`: a soft light round them).
+func _compass_word(at: Vector2, turn: float, s: String, fs: int, col: Color, glow: bool) -> void:
+	if texts != null:
+		texts.append(s)
+	var f := NeonTheme.heavy_font()
+	var p := Vector2(-f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, 0)
+	draw_set_transform(at, turn)
+	if glow:
+		draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(FRAMES.GLOW, 0.16 * col.a))
+	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## The compass bar's mark nearest the heading, within LINE_UP degrees (the nearer one if
@@ -1405,14 +1353,15 @@ var _lined_at := 0
 var _lined: Array = []
 
 
-func lined_up_mark(hd: float) -> Array:
+## (`marks`: the bar's own, just gathered; none - gathered here)
+func lined_up_mark(hd: float, marks: Array = []) -> Array:
 	var now := Time.get_ticks_msec()
 	if now - _lined_at < 100:   # (looked at ten times a second)
 		return _lined
 	_lined_at = now
 	_lined = []
 	var best := LINE_UP
-	for m: Array in compass_marks():
+	for m: Array in (marks if not marks.is_empty() else compass_marks()):
 		var off := absf(wrapf(float(m[0]) - hd, -180.0, 180.0))
 		if off < best or (is_equal_approx(off, best) and not _lined.is_empty() and float(m[4]) < float(_lined[4])):
 			best = off
@@ -1563,7 +1512,8 @@ var _icons: Texture2D           # (CompassIcons' atlas, made with the HUD)
 ## markers' things - the star, worlds, moons, gas giants, stations, traders, pirates, monsters,
 ## lairs, your ship from outside it, towns - and on foot the scanner's finds (ore and veins gold,
 ## caves, dungeons, camps, creatures) and the package's destination; hostile in red, the target
-## ringed, its distance under the bar - past the bar's end, an arrow there.
+## ringed, its distance under the bar - the target, your ship, where you fell and the package's destination past the
+## bar's end: an arrow there.
 ## Each: [bearing, kind, colour, the target?, metres, its cell in the atlas, its drawn colour].
 func compass_marks() -> Array:
 	var raw: Variant = cosmos.target
@@ -1591,6 +1541,8 @@ func compass_marks() -> Array:
 		var col := ACCENT
 		if (b is CosmosNpcShip and b.hostile) or b is CosmosMonster:
 			col = WARN
+		elif b is CosmosShip:
+			col = MINE   # (your own)
 		out.append([brg, _kind_of(b), col, b == tgt, at.distance_to(b.global_position) - cosmos.radius_of(b)])
 		names.append(cosmos.label_of(b))
 	var sb: CosmosSandbox = cosmos.sandbox
@@ -1723,32 +1675,114 @@ var _marks_at := -100000
 var _marks_tgt: Variant = null
 
 
-func _compass_marks(o: Vector2, rb: float, th: float, half: float, ppd: float, rc: float, hd: float) -> void:
+## The marks ready to draw: to each is added [8] how many degrees aside it stands (-1000: no room - a dot on the line) and
+## [9] whether it's one you'd turn back for (`foe`: the hostile ones' colour). Worked out in degrees, not on the screen: turning round moves them together.
+static func _spread_marks(marks: Array, gap: float, foe: Color) -> void:
+	var rank := range(marks.size())
+	for mk: Array in marks:
+		mk.append(-1000.0)
+		mk.append(bool(mk[3]) or KEPT.has(mk[1]) or mk[2] == MINE)
+	rank.sort_custom(func(a: int, b: int) -> bool:   # (who gets the room: what you want, what's hostile, then the nearest)
+		var x: Array = marks[a]
+		var y: Array = marks[b]
+		var kx := 0 if x[9] else (1 if x[2] == foe else 2)
+		var ky := 0 if y[9] else (1 if y[2] == foe else 2)
+		return kx < ky if kx != ky else (float(x[4]) < float(y[4]) if x[4] != y[4] else a < b))
+	var kept: Array = []
+	for i: int in rank:
+		var near := 0
+		for j: int in kept:
+			if absf(wrapf(float(marks[i][0]) - float(marks[j][0]), -180.0, 180.0)) < gap:
+				near += 1
+		if near < MARK_NEAR:
+			kept.append(i)
+	if kept.is_empty():
+		return
+	kept.sort_custom(func(a: int, b: int) -> bool: return float(marks[a][0]) < float(marks[b][0]) if marks[a][0] != marks[b][0] else a < b)
+	# (the round opened at its widest gap, then each run of marks too close set `gap` apart about its own middle)
+	var n := kept.size()
+	var first := 0
+	var widest := -1.0
+	for i in n:
+		var w := fposmod(float(marks[kept[i]][0]) - float(marks[kept[i - 1]][0]), 360.0) if n > 1 else 360.0
+		if w > widest:
+			widest = w
+			first = i
+	var from := float(marks[kept[first]][0])
+	var runs: Array = []   # [the sum, how many]: each run's mean, of the bearings less their places in the row
+	for i in n:
+		runs.append([fposmod(float(marks[kept[(first + i) % n]][0]) - from, 360.0) - i * gap, 1])
+		while runs.size() > 1 and runs[-2][0] / runs[-2][1] > runs[-1][0] / runs[-1][1]:
+			var last: Array = runs.pop_back()
+			runs[-1][0] += last[0]
+			runs[-1][1] += last[1]
+	var at := 0
+	for r: Array in runs:
+		for c in int(r[1]):
+			var mk: Array = marks[kept[(first + at) % n]]
+			mk[8] = float(r[0]) / int(r[1]) + at * gap - fposmod(float(mk[0]) - from, 360.0)
+			at += 1
+
+
+func _compass_marks(g: Array, ppd: float, hd: float) -> void:
+	var half: float = g[1]
+	var o: Vector2 = g[4]
 	# (the bearings change only as you move: looked up ten times a second, or the target changed)
 	var now := Time.get_ticks_msec()
-	if now - _marks_at > 100 or not is_same(_marks_tgt, cosmos.target):
+	if now - _marks_at > 100 or not is_same(_marks_tgt, cosmos.target) or (not _marks.is_empty() and (_marks[0] as Array).size() < 10):
 		_marks_at = now
 		_marks_tgt = cosmos.target
 		_marks = compass_marks()
+		_spread_marks(_marks, MARK_GAP / ppd, WARN)
 	if _icons == null:
 		_icons = CompassIcons.make(self)
-	var r := rb + th * 0.78
-	var lim := half * 0.94
-	var cs := float(CompassIcons.CELL)
+	var faced := str(_lined[7]) if not _lined.is_empty() else ""
+	var far_m := 5000.0 if _compass_world != null else 200000.0
+	var past := [0, 0]   # (marks waiting past each end)
 	for mk: Array in _marks:
-		var dx := wrapf(float(mk[0]) - hd, -180.0, 180.0) * ppd
+		var off := wrapf(float(mk[0]) - hd, -180.0, 180.0)
 		var col: Color = mk[6]
-		if absf(dx) > lim:
-			if not mk[3]:
+		if absf(off) > COMPASS_SPAN * 1.03:
+			if not mk[9]:
 				continue
-			# (the target past the bar's end: an arrow there)
-			var e := o + Vector2.from_angle(-PI * 0.5 + signf(dx) * lim / rc) * r
-			var sx := signf(dx)
-			draw_colored_polygon(PackedVector2Array([e + Vector2(sx * 7, 0), e + Vector2(-sx * 3, -6), e + Vector2(-sx * 3, 6)]), col)
+			# (past the bar's end, one you'd turn back for: its mark there, an arrow the shorter way round)
+			var sx := signf(off)
+			var side := 1 if off > 0.0 else 0
+			if past[side] >= 3:
+				continue
+			var e := Vector2(o.x + sx * (C_ENDS * float(g[2]) + 15.0 + past[side] * (MARK_GAP + 11.0)), COMPASS_TOP + (380.0 - C_TOP) * float(g[2]))
+			past[side] += 1
+			_mark_icon(e, 20.0, mk[5], Color(col, 1.0))
+			var tip := e + Vector2(sx * 20.0, 0.0)
+			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-sx * 6, -5), tip + Vector2(-sx * 6, 5)]), col)
+			if mk[3]:
+				_text_c(e + Vector2(0, 27), _dist(float(mk[4])), 14, col)
 			continue
-		var p := o + Vector2.from_angle(-PI * 0.5 + dx / rc) * r
+		var dx := off * ppd
+		var fade := 1.0 if mk[9] else _compass_fade(dx, half)
+		var ft := _compass_foot(g, dx)
+		var foot: Vector2 = ft[0]
+		if float(mk[8]) < -500.0:
+			draw_circle(foot, 2.5, Color(col, fade))
+			continue
+		var is_faced: bool = faced != "" and str(mk[7]) == faced
+		var near := 1.0 - clampf(log(maxf(float(mk[4]), 1.0) / (far_m * 0.02)) / log(50.0), 0.0, 1.0)   # (1 within a fiftieth of `far_m`, 0 past it)
+		var cs := 24.0 if is_faced or mk[3] else lerpf(19.0, 23.0, near)
+		var a := fade * (1.0 if is_faced or mk[9] else lerpf(0.6, 1.0, near))
+		var fp := _compass_foot(g, dx + float(mk[8]) * ppd)
+		var p: Vector2 = fp[0] - (fp[1] as Vector2) * 16.0
+		if absf(float(mk[8])) * ppd > 2.0:   # (moved aside: a stem to its true bearing)
+			draw_line(p - Vector2(0, cs * 0.5), foot, Color(col, a * 0.45), 1.0, true)
+		draw_circle(foot, 2.0, Color(col, a))
 		if mk[3]:
-			draw_arc(p, cs * 0.6, 0, TAU, 16, col, 1.5)
-			if absf(dx) > half * 0.16:   # (its distance under the bar, clear of the heading's box)
-				_text_c(o + Vector2.from_angle(-PI * 0.5 + dx / rc) * (rb - 18.0), _dist(float(mk[4])), 14, col)
-		draw_texture_rect_region(_icons, Rect2(p - Vector2(cs, cs) * 0.5, Vector2(cs, cs)), mk[5], col)
+			draw_arc(p, cs * 0.62, 0, TAU, 20, Color(col, 1.0), 1.5, true)
+			if absf(dx) > half * 0.2:   # (its distance under it, clear of the heading)
+				_text_c(p + Vector2(0, 28), _dist(float(mk[4])), 14, col)
+		_mark_icon(p, cs, mk[5], Color(col, a))
+
+
+## One mark's icon round `p`, `cs` points wide, over its own shadow (seen on a bright sky too).
+func _mark_icon(p: Vector2, cs: float, cell: Rect2, col: Color) -> void:
+	var at := Rect2(p - Vector2(cs, cs) * 0.5, Vector2(cs, cs))
+	draw_texture_rect_region(_icons, Rect2(at.position + Vector2(1, 1), at.size), cell, Color(0, 0, 0, 0.6 * col.a))
+	draw_texture_rect_region(_icons, at, cell, col)

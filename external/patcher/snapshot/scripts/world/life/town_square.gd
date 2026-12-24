@@ -460,7 +460,7 @@ static func stall(b, at: Vector3, n: Vector3, emp: String, what: int) -> void:
 				if i % 2 == 0:
 					b._amphora(p, b.rng.randf_range(0.5, 0.7))
 				else:
-					b.lathe(p, [Vector2(0.09, 0.0), Vector2(0.2, 0.12), Vector2(0.21, 0.26), Vector2(0.12, 0.34), Vector2(0.14, 0.4)], 7, [CosmosTown.JAR, CosmosTown.TRIM, CosmosTown.JAR, CosmosTown.JAR], false)
+					b.pot(p, [Vector2(0.09, 0.0), Vector2(0.2, 0.12), Vector2(0.21, 0.26), Vector2(0.12, 0.34), Vector2(0.14, 0.4)], 7, [CosmosTown.JAR, CosmosTown.TRIM, CosmosTown.JAR, CosmosTown.JAR], 0.3)
 			1:
 				b.lathe(p, [Vector2(0.14, 0.0), Vector2(0.24, 0.16), Vector2(0.25, 0.2)], 7, CosmosTown.WOOD, false)
 				b.lathe(p + Vector3(0, 0.17, 0), [Vector2(0.23, 0.0), Vector2(0.15, 0.12), Vector2(0.0, 0.17)], 7, CosmosTown.BLOOM if i % 3 != 2 else CosmosTown.LEAF, false)
@@ -470,9 +470,9 @@ static func stall(b, at: Vector3, n: Vector3, emp: String, what: int) -> void:
 				b.box(p - q * 0.85 + Vector3(0, 0.14, 0), p + q * 0.85 + Vector3(0, 0.26, 0), [CosmosTown.FRESCO, CosmosTown.PALE, CosmosTown.RED, CosmosTown.RED][i % 4], false, 2)
 			_:
 				if i % 2 == 0:
-					b.lathe(p, [Vector2(0.06, 0.0), Vector2(0.08, 0.05), Vector2(0.22, 0.15), Vector2(0.23, 0.19)], 8, TownLamps.BRONZE, false)
+					b.pot(p, [Vector2(0.06, 0.0), Vector2(0.08, 0.05), Vector2(0.22, 0.15), Vector2(0.23, 0.19)], 8, TownLamps.BRONZE)
 				else:
-					b.lathe(p, [Vector2(0.07, 0.0), Vector2(0.05, 0.2), Vector2(0.13, 0.32), Vector2(0.1, 0.42)], 7, CosmosTown.GILT if emp in ["minoa", "mycenae", "ionia"] else TownLamps.BRONZE, false)
+					b.pot(p, [Vector2(0.07, 0.0), Vector2(0.05, 0.2), Vector2(0.13, 0.32), Vector2(0.1, 0.42)], 7, CosmosTown.GILT if emp in ["minoa", "mycenae", "ionia"] else TownLamps.BRONZE, 0.5)
 	if what == 3 and goods > 0.0:   # (a shield hung at its back)
 		b.shield(at - n * (d * 0.5 - 0.02) + Vector3(0, 1.75, 0), n, 0.4)
 	if what == 2 and goods > 0.0:   # (a length of cloth hung at its back)

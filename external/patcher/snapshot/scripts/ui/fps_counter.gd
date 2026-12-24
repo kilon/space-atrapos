@@ -69,6 +69,16 @@ func _update() -> void:
 	_t = 0.0
 	_frames = 0
 	_time = 0.0
+	# (on a world the weather panel has its corner: beside the toolbar then)
+	var low: float = load("res://scripts/world/player/weather_panel.gd").low(self)
+	var down := get_viewport().get_visible_rect().size.y - 90.0 if low > 0.0 and is_inside_tree() else 0.0
+	label.offset_top = 10.0 + down
+	label.offset_bottom = 34.0 + down
+	graph.offset_top = 36.0 + down
+	graph.offset_bottom = 84.0 + down
+	for c: Control in [label, graph]:
+		c.offset_left = -590.0 if down > 0.0 else -470.0
+		c.offset_right = c.offset_left + 140.0
 
 
 ## The real-time frame-time graph: the last SAMPLES frames (newest at the

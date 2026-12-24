@@ -42,7 +42,7 @@ const CUT_DEPTH := 1.0          # m: the cut's water (a canal's: its bed 1 m und
 const BERTH := 11.5             # m of water a river boat's berth wants (alongside its stretch's steps)
 const BERTH_STEP := 9           # the step level with a moored boat's deck (1.15 m over the water: stepped onto from it): the boat's middle beside it
 const STEP_W := 0.95            # m: a city's steps out from the wall into the water
-const FLOOR_V := 3              # their make (3: 8 m wide, basins at the corners, parapets never stepped onto; 2: deep enough for the hover barges and their people under the vaults, the vaults' decks solid): a town built before is made again in place (CosmosTown.remake)
+const FLOOR_V := 4              # their make (4: the town's jars with insides; 3: 8 m wide, basins at the corners, parapets never stepped onto; 2: deep enough for the hover barges and their people under the vaults, the vaults' decks solid): a town built before is made again in place (CosmosTown.remake)
 
 
 ## Along `a`, across `c` (the canal's own) in the town's frame at height y.

@@ -11,6 +11,11 @@ extends RefCounted
 const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages)
 const BOX := 26.0               # m round the camera: where it falls
 const KINDS := ["rain", "snow", "ash", "splash", "hail", "hop"]
+const LOOK := 3                 # (what falls made again in a running game when this moves on: WeatherFx)
+const RAIN := preload("res://shaders/world/rain.gdshader")
+const SPLASH := preload("res://shaders/world/rain_splash.gdshader")
+const HOP := preload("res://shaders/world/hail_hop.gdshader")
+const VEIL := preload("res://shaders/world/rain_veil.gdshader")
 
 ## What the weather's like (AssetProps): every kind's own values, moved.
 const PROPS := [
@@ -46,7 +51,6 @@ const PROPS := [
 		["size_spread", 0.0, 0.0, 2.0, "Some bigger than others (added to its own largest)."],
 		["streak_length", 1.0, 0.2, 4.0, "A drop's streak, or a flake, longer (x its own)."],
 		["streak_width", 1.0, 0.2, 6.0, "A drop's streak, or a flake, wider (x its own)."],
-		["strips", 0, ["the kind's own", "one", "three"], "A raindrop's crossed strips: two (its own), one or three."],
 		["spin", 0.0, 0.0, 360.0, "Tumbling as it falls (degrees a second, either way)."],
 		["tumble", 0.0, 0.0, 180.0, "Turned every which way to start with (degrees either way)."],
 	]],
@@ -115,6 +119,7 @@ static var _mats := {}
 static func make_particles(kind: String, m := {}) -> GPUParticles3D:
 	var gp := GPUParticles3D.new()
 	gp.name = kind.capitalize()
+	gp.set_meta("look", LOOK)
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.direction = Vector3(0, -1, 0)
@@ -173,31 +178,17 @@ static func make_particles(kind: String, m := {}) -> GPUParticles3D:
 			pm.angular_velocity_min = -90.0
 			pm.angular_velocity_max = 90.0
 			(q as QuadMesh).size = Vector2(0.045, 0.045)
-		"splash":   # (a drop's splash on the ground: a flick of spray up and out, gone in a blink)
-			gp.amount = 1600
-			gp.lifetime = 0.22
-			pm.emission_box_extents = Vector3(16.0, 0.02, 16.0)
-			pm.direction = Vector3(0, 1, 0)
-			pm.spread = 55.0
-			pm.initial_velocity_min = 0.6
-			pm.initial_velocity_max = 1.6
-			pm.gravity = Vector3(0, -9.8, 0)
-			pm.scale_min = 0.4
-			pm.scale_max = 1.2
-			var sc := CurveTexture.new()
-			var cv := Curve.new()
-			cv.add_point(Vector2(0, 0.3))
-			cv.add_point(Vector2(1, 1.0))
-			sc.curve = cv
-			pm.scale_curve = sc
-			var ramp := GradientTexture1D.new()
-			var g := Gradient.new()
-			g.set_color(0, Color(1, 1, 1, 0.8))
-			g.set_color(1, Color(1, 1, 1, 0.0))
-			ramp.gradient = g
-			pm.color_ramp = ramp
-			q = QuadMesh.new()
-			(q as QuadMesh).size = Vector2(0.028, 0.028)
+		"splash":   # (a drop's splash on the ground: a ring running out and a crown of droplets - rain_splash.gdshader)
+			gp.amount = 2600
+			gp.lifetime = 0.34
+			pm.emission_box_extents = Vector3(13.0, 0.01, 13.0)
+			pm.spread = 0.0
+			pm.initial_velocity_min = 0.0
+			pm.initial_velocity_max = 0.0
+			pm.gravity = Vector3.ZERO
+			pm.scale_min = 0.45
+			pm.scale_max = 1.25
+			q = splash_mesh()
 		_:   # (ash: grey flakes drifting down, embers among them)
 			gp.amount = 4000
 			gp.lifetime = 9.0
@@ -300,8 +291,15 @@ static func _moved_onto(gp: GPUParticles3D, pm: ParticleProcessMaterial, m: Dict
 
 
 ## Kind `kind`'s material with the properties moved (`m`): its own, copied and changed (the shared one untouched).
-static func _mat_of(kind: String, m: Dictionary) -> StandardMaterial3D:
-	var mat: StandardMaterial3D = particle_mat(kind).duplicate()
+static func _mat_of(kind: String, m: Dictionary) -> Material:
+	var own := particle_mat(kind).duplicate() as Material
+	if own is ShaderMaterial:   # (the rain, its splashes)
+		var sm := own as ShaderMaterial
+		sm.set_shader_parameter("tint", Color(0.9 * float(val(m, "tint_red")), 0.95 * float(val(m, "tint_green")), float(val(m, "tint_blue"))))
+		for k: Array in [["opacity", "opacity"], ["bright", "brightness"], ["glow", "glow"], ["near", "near_fade"]]:
+			sm.set_shader_parameter(k[0], float(val(m, k[1])))
+		return sm
+	var mat := own as StandardMaterial3D
 	var c := mat.albedo_color
 	var b := float(val(m, "brightness"))
 	mat.albedo_color = Color(c.r * float(val(m, "tint_red")) * b, c.g * float(val(m, "tint_green")) * b, c.b * float(val(m, "tint_blue")) * b,
@@ -323,17 +321,9 @@ static func _mat_of(kind: String, m: Dictionary) -> StandardMaterial3D:
 	return mat
 
 
-## A raindrop's streak with the properties moved (`m`): longer, wider, one strip or three.
+## A raindrop's streak with the properties moved (`m`): longer, wider.
 static func _rain_mesh_of(m: Dictionary) -> ArrayMesh:
-	var w := 0.008 * float(val(m, "streak_width"))
-	var h := 0.5 * float(val(m, "streak_length"))
-	var axes := [Vector3(w, 0, 0), Vector3(0, 0, w)]
-	match int(val(m, "strips")):
-		1:
-			axes = [Vector3(w, 0, 0)]
-		2:
-			axes = [Vector3(w, 0, 0), Vector3(w, 0, 0).rotated(Vector3.UP, TAU / 3.0), Vector3(w, 0, 0).rotated(Vector3.UP, TAU * 2.0 / 3.0)]
-	return FX.strips(axes, h)
+	return FX.strips([Vector3(0.0045 * float(val(m, "streak_width")), 0, 0)], 0.45 * float(val(m, "streak_length")))
 
 
 ## The bolt's material with the properties moved (`m`): its colour, its glow.
@@ -346,22 +336,33 @@ static func _bolt_mat_of(m: Dictionary) -> StandardMaterial3D:
 	return mat
 
 
-static func particle_mat(kind: String) -> StandardMaterial3D:
-	if _mats.has(kind):
-		return _mats[kind]
+## What falls is drawn after the clouds (1..3) and the air (0): they look at the depth, where a drop leaves nothing - drawn
+## before them it's painted over wherever the sky's behind it.
+const FALL_PRIORITY := 5
+
+
+static func particle_mat(kind: String) -> Material:
+	var key := "%s %d" % [kind, LOOK]
+	if _mats.has(key):
+		return _mats[key]
+	if kind in ["rain", "splash", "hop"]:
+		var sm := ShaderMaterial.new()
+		sm.shader = {"rain": RAIN, "splash": SPLASH, "hop": HOP}[kind]
+		if kind == "hop":
+			sm.set_shader_parameter("stone_tex", _stone())
+		if kind != "rain":   # (level till the game gives them the ground - rain_floor.gd; Morpheas: as it is)
+			sm.set_shader_parameter("floor_tex", _level())
+		sm.render_priority = FALL_PRIORITY
+		_mats[key] = sm
+		return sm
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.disable_receive_shadows = true
+	m.render_priority = FALL_PRIORITY
 	m.disable_fog = true   # (within metres of you: not lost in the veil they make - a blizzard's flakes white against its whiteout)
 	match kind:
-		"rain":
-			m.albedo_color = Color(0.86, 0.9, 0.96, 0.3)
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED   # (two crossed strips: seen from every side)
-			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # (a drop right by your eye: gone, not a white pole across the view)
-			m.distance_fade_min_distance = 0.8
-			m.distance_fade_max_distance = 4.0
 		"snow":
 			m.albedo_color = Color(0.86, 0.9, 0.97, 0.8)
 			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # (a flake right by your eye: gone, not a ball across the view)
@@ -369,28 +370,75 @@ static func particle_mat(kind: String) -> StandardMaterial3D:
 			m.distance_fade_max_distance = 1.6
 			m.albedo_texture = _dot()
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		"hail", "hop":
+		"hail":
 			m.albedo_color = Color(0.93, 0.96, 1.0, 0.95)
 			m.albedo_texture = _stone()
 			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # (none right by your eye)
 			m.distance_fade_min_distance = 0.6
 			m.distance_fade_max_distance = 2.0
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		"splash":
-			m.albedo_color = Color(0.85, 0.9, 0.97, 0.4)
-			m.albedo_texture = _dot()
-			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		_:
 			m.albedo_color = Color(0.32, 0.3, 0.28, 0.85)
 			m.albedo_texture = _dot()
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	_mats[kind] = m
+	_mats[key] = m
 	return m
 
 
-## A raindrop's streak: two thin strips crossed along Y (0.9 m), no billboard - turned the way it falls (align_y).
+## A level floor for the splashes' map (rain_floor.gdshaderinc).
+static func _level() -> ImageTexture:
+	return FX.shared("rain_level", func() -> ImageTexture: return ImageTexture.create_from_image(Image.create(32, 32, false, Image.FORMAT_RF)))
+
+
+## A raindrop's strip (0.9 m; its particle turns its Y along its fall, rain.gdshader turns it to the eye and gives it the
+## width and the length it's seen at).
 static func rain_mesh() -> ArrayMesh:
-	return FX.shared("rain_streak_fine", func() -> ArrayMesh: return FX.strips([Vector3(0.0045, 0, 0), Vector3(0, 0, 0.0045)], 0.45))
+	return FX.shared("rain_strip", func() -> ArrayMesh: return FX.strips([Vector3(0.0045, 0, 0)], 0.45))
+
+
+## A splash's two cards, 18 cm: one flat on the ground (UV2.x 0), one standing in its middle (1) - rain_splash.gdshader's.
+static func splash_mesh() -> ArrayMesh:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	var e := 0.09
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-e, 0, -e), Vector3(e, 0, -e), Vector3(e, 0, e), Vector3(-e, 0, e),
+		Vector3(-e, 0, 0), Vector3(e, 0, 0), Vector3(e, e * 2.0, 0), Vector3(-e, e * 2.0, 0)])
+	a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
+	var u2 := PackedVector2Array()
+	for i in 8:
+		u2.append(Vector2(0.0 if i < 4 else 1.0, 0))
+	a[Mesh.ARRAY_TEX_UV2] = u2
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+const VEIL_R := [20.0, 36.0, 65.0]   # m: the rings the rain further off is drawn on
+
+## The rain further off: rings round you (rain_veil.gdshader), as wide as they're high.
+static func rain_veil(noise: Texture3D) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 48
+	for k in range(VEIL_R.size() - 1, -1, -1):   # (the far one first: drawn from the back)
+		var r: float = VEIL_R[k]
+		for i in N:
+			for c: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var u := float(i + int(c[0])) / N
+				st.set_uv(Vector2(u, c[1]))
+				st.add_vertex(Vector3(cos(u * TAU) * r, r * (1.3 if c[1] == 1 else -0.5), sin(u * TAU) * r))
+	var mi := MeshInstance3D.new()
+	mi.name = "RainVeil"
+	mi.set_meta("look", LOOK)
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = VEIL
+	m.render_priority = FALL_PRIORITY - 1
+	m.set_shader_parameter("noise_tex", noise)
+	mi.material_override = m
+	return mi
 
 
 static var _dot_tex: Texture2D

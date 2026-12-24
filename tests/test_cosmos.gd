@@ -2205,6 +2205,121 @@ func test_sunrise_and_sunset_readout() -> void:
 	c.queue_free()
 
 
+## The weather panel (weather_panel.gd): what it reads of the world you're on, its words, and its place - clear of the
+## health panel over it, the ship's readout under it.
+func test_weather_panel() -> void:
+	var P: GDScript = load("res://scripts/world/player/weather_panel.gd")
+	check(P.words({"state": "rain", "precip": 0.2}) == "Light rain" and P.words({"state": "storm", "hail": 0.9}) == "Hail" and P.words({"state": "clear", "mist": 0.6}) == "Mist", "the weather in words")
+	check(P.words({"state": "twister", "twister": {"kind": "waterspout", "dist": 900.0}}) == "Waterspout" and P.more({"state": "flare warning", "flare": {"eta": 41.6}}, "") == "storm in 42 s", "a great storm by its name")
+	check(P.rad_bars(0.1) == 2 and P.rad_bars(0.0) == 1 and P.rad_bars(60.0) >= 7 and P.rad_bars(1e6) == 9, "the radioactivity's bar")
+	check(P.clock(6.4) == "06:24" and P.clock(-1.0) == "--:--" and P.clock(23.999) == "23:59", "the clock")
+	var air: GDScript = load("res://scripts/sim/planet_air.gd")
+	for k in PlanetGen.ROCKY:
+		var a: Dictionary = air.of({"id": "x" + k, "template": k, "seed": 5})
+		check(float(a["o2"]) + float(a["n2"]) + float(a["co2"]) <= 100.01 and float(a["n2"]) > 0.0 and float(a["atm"]) > 0.0, "the air of a %s world adds up (%s)" % [k, a])
+		check(a == air.of({"id": "x" + k, "template": k, "seed": 5}), "...and is the same each time")
+	var big: Dictionary = air.of_giant({"id": "g", "seed": 3}, 0.0, 3000.0)
+	check(is_equal_approx(float(big["h2"]) + float(big["he"]) + float(big["ch4"]), 100.0), "a gas giant's air adds up")
+	var c := await _cosmos()
+	_on_foot(c)
+	await _frames(4)
+	var w: Control = P.ensure(c.hud)
+	await _frames(2)
+	c.weather_fx._look(c.cam)
+	w.refresh()
+	if not (c.weather_fx and not (c.weather_fx.now as Dictionary).is_empty()):
+		check(false, "the weather where you stand")
+		c.queue_free()
+		return
+	var st: Dictionary = w.get_meta("st", {})
+	check(w.visible and not st.is_empty(), "shown on foot on a world")
+	check(str(st.get("now", "")).length() == 5 and str(st.get("rise", "")) != "--:--", "its clock, its sunrise (%s, %s, %s)" % [st.get("now"), st.get("rise"), st.get("set")])
+	var h: float = st["hour"]
+	var arc: Array = st["arc"]
+	check(bool(st["day"]) == (fposmod(h - float(arc[0]), 24.0) < fposmod(float(arc[1]) - float(arc[0]), 24.0)), "the hour between the sunrise and the sunset by day alone (%s)" % str(st))
+	var g: Rect2 = c.hud2d.gauge.get_global_rect()
+	var r := w.get_global_rect()
+	check(absf(r.size.x - g.size.x) < 1.0 and absf(r.position.y - g.position.y) < 1.0 and r.position.x > c.hud.size.x * 0.5 and absf((c.hud.size.x - r.end.x) - g.position.x) < 1.0, "as wide as the health panel, at the top right, level with it (%s, %s)" % [r, g])
+	check((c.hud.readout_at() as Vector2).y >= g.end.y, "the ship's readout under the health panel")
+	CosmosGame.extra["tutor"] = {}
+	CosmosGame.extra["tutor"]["done"] = {}
+	c.tutor._show()
+	c.tutor._process(0.02)
+	var tp: Control = c.tutor.get("_panel")
+	await _frames(2)
+	check(tp.visible and tp.get_global_rect().position.y >= r.end.y and c.hud.right_low() >= tp.get_global_rect().end.y - 1.0, "the tutorial's panel under it (%s)" % tp.get_global_rect())
+	CosmosGame.extra.erase("tutor")
+	c.queue_free()
+
+
+## The HUD on foot is on the visor (hud_visor.gd): its layers drawn into the visor's screen, straight to the window again in
+## the pilot's seat; as see-through as the setting.
+func test_hud_on_the_visor_on_foot() -> void:
+	var c := await _cosmos()
+	var v: CanvasLayer = load("res://scripts/world/player/hud_visor.gd").ensure(c)
+	var glass: ColorRect = v.get_node("Glass")
+	v._process(0.1)
+	check(not glass.visible and c.hud2d.custom_viewport == null, "in the seat: the HUD drawn straight")
+	_on_foot(c)
+	var was: float = Settings.hud_clear()
+	Settings.set_hud_clear(0.3)
+	v._process(0.1)
+	check(v.layers().size() == 3 and v.layers().all(func(l): return l.custom_viewport == v.get_node("Screen")) and glass.visible, "on foot: every layer of it on the visor")
+	check(is_equal_approx(float((glass.material as ShaderMaterial).get_shader_parameter("clear")), 0.3), "as see-through as set")
+	Settings.set_hud_clear(5.0)
+	check(is_equal_approx(Settings.hud_clear(), Settings.HUD_CLEAR_MAX), "never wholly unseen")
+	Settings.set_hud_clear(was)
+	check(is_equal_approx(Settings.HUD_CLEAR, 0.5), "half see-through as made")
+	var w = c.walker
+	c.walker = null
+	v._process(0.1)
+	check(not glass.visible and v.layers().all(func(l): return l.custom_viewport == v.get_viewport()), "back in the seat: straight again")
+	c.walker = w
+	c.queue_free()
+
+
+## What the rain's splashes land on (rain_floor.gd): the ground all round you, the water's surface over a sea's or a river's bed.
+func test_rain_lands_on_what_is_there() -> void:
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var pl := w.planet
+	var R: GDScript = load("res://scripts/world/space/rain_floor.gd")
+	var la := pl.to_local(w.global_position)
+	var u := la.normalized()
+	var f := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
+	var an := Transform3D(Basis(f, u, f.cross(u)), la)
+	for i in 100:
+		R.call("tick", c.weather_fx, "splash", w, pl, an, la)
+	var st: Dictionary = c.weather_fx.get_meta("rain_floor_splash")
+	check((st["todo"] as Array).is_empty() and not (st["h"] as PackedFloat32Array).has(R.NONE), "every cell round you known")
+	check_lt(absf((st["h"] as PackedFloat32Array)[0]), 1.0, "level with your feet where you stand")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for i in 4000:
+		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		if pl.shape.height(d) < -5.0:
+			check_lt(absf(float(R.call("top", w, pl, d)) - pl.shape.water_level(d)), 0.5, "on the sea: its surface, not its bed")
+			break
+	c.queue_free()
+
+
+## Paused, the weather stops too (the rain, its hiss - WeatherFx, though the Cosmos itself goes on for Esc); and what falls
+## is drawn after the clouds, else they paint over it wherever the sky's behind it.
+func test_rain_pauses_and_shows_before_the_sky() -> void:
+	var c := await _cosmos()
+	var fx: Node = c.weather_fx
+	fx._process(0.1)
+	var gp := CosmosWeatherFx.make_particles("rain")
+	fx.add_child(gp)
+	check(c.can_process() and gp.can_process(), "falling while you play")
+	c.get_tree().paused = true
+	check(c.can_process() and not gp.can_process(), "hanging still while paused")
+	c.get_tree().paused = false
+	for k in CosmosWeatherFx.KINDS:
+		check(CosmosWeatherFx.particle_mat(k).render_priority > 3, "%s drawn after the clouds" % k)
+	c.queue_free()
+
+
 func test_walk_builds_to_a_run() -> void:
 	var c := await _cosmos()
 	var w := _on_foot(c)
@@ -4065,6 +4180,32 @@ func test_compass_bar_and_sights() -> void:
 	await _frames(2)
 
 
+## Marks close together on the compass stand side by side, in the order of their bearings, near where they truly are -
+## round north too - the nearest kept when there's no room, and what you'd turn back for always.
+func test_compass_marks_spread() -> void:
+	var foe := Color.RED
+	var mk := func(brg: float, kind: String, m: float, tgt := false) -> Array:
+		return [brg, kind, Color.ORANGE, tgt, m, Rect2(), Color.ORANGE, kind]
+	var marks: Array = [mk.call(359.0, "village", 500.0), mk.call(1.0, "port", 400.0), mk.call(90.0, "cave", 100.0)]
+	CosmosHud._spread_marks(marks, 6.0, foe)
+	var at := func(m: Array) -> float: return float(m[0]) + float(m[8])
+	check(absf(wrapf(at.call(marks[1]) - at.call(marks[0]), -180.0, 180.0) - 6.0) < 0.01, "either side of north: a gap apart, still in order")
+	check(absf(wrapf(at.call(marks[0]) + 3.0, -180.0, 180.0)) < 0.01, "about their own middle")
+	check(absf(float(marks[2][8])) < 0.01, "one alone: where it is")
+	marks = []
+	for i in 6:
+		marks.append(mk.call(200.0 + i * 0.1, "village", 1000.0 + i * 100.0))
+	marks.append(mk.call(200.0, "package", 90000.0))
+	marks.append(mk.call(200.2, "station", 80000.0, true))
+	CosmosHud._spread_marks(marks, 6.0, foe)
+	var shown := marks.filter(func(m: Array) -> bool: return float(m[8]) > -500.0)
+	check(shown.size() == CosmosHud.MARK_NEAR and shown.has(marks[0]) and shown.has(marks[6]) and shown.has(marks[7]), "no room for all: the target, the package's place and the nearest (%d)" % shown.size())
+	var one: Array = [mk.call(10.0, "cave", 5.0)]
+	CosmosHud._spread_marks(one, 6.0, foe)
+	check(absf(float(one[0][8])) < 0.01, "a single mark: where it is")
+	CosmosHud._spread_marks([], 6.0, foe)
+
+
 ## The rifle: slung on the back, drawn off it when you shoot (the shots wait for it),
 ## raised and aimed - its barrel along the shot, from its own muzzle - lowered, then
 ## slung back; the upper body over the legs' clips (ArmsLayer).
@@ -4202,3 +4343,34 @@ func test_talk_choices_fit_and_focus() -> void:
 	check_lt(c._talk_menu.size.y, tall * 0.5, "the panel shrinks to the two choices")
 	c._talk_end()
 	c.queue_free()
+
+
+func test_health_panel_numbers_bars_and_low() -> void:
+	var g := HealthGauge.new()
+	var v := [80.0, 100.0, 30.0, 60.0]
+	var fu := [50.0, 100.0, 20.0]
+	g.read = func(): return v
+	g.fuel = func(): return fu
+	var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	im.fill_rect(Rect2i(20, 16, 24, 32), Color.WHITE)
+	g.silhouette = ImageTexture.create_from_image(im)
+	tree.root.add_child(g)
+	g.set_process(false)
+	check(is_equal_approx(float(g._shown[0]), 0.8) and is_equal_approx(float(g._shown[1]), 0.5), "the health's bar at 80%, the shield's at half")
+	check(g.get_node_or_null("Frame") != null and g.custom_minimum_size.x > 250.0, "its frame made, the panel its size (%s)" % g.custom_minimum_size)
+	check(g.tooltip_text.contains("80 / 100") and g.tooltip_text.contains("30 / 60") and g.tooltip_text.contains("50 / 100"), "every number in the tooltip: %s" % g.tooltip_text)
+	g._run_off(0.0)
+	v.assign([20.0, 100.0, 0.0, 60.0])
+	fu.assign([10.0, 100.0, 20.0])
+	g.refresh()
+	check(float(g._shown[0]) < HealthGauge.LOW and float(g._shown[1]) == 0.0, "under 30%: red; the shield gone: its bar empty")
+	check(g._fuel_low(), "too little fuel to jump")
+	g._run_off(0.1)
+	var was: Array = g.get_meta("was")
+	check(float(was[0]) > 0.2 and float(was[0]) < 0.8, "what the hit took still running off (%.2f)" % float(was[0]))
+	g._run_off(5.0)
+	check(is_equal_approx(float((g.get_meta("was") as Array)[0]), 0.2), "...and gone")
+	v.assign([0.0, 0.0, 0.0, 0.0])
+	g.refresh()
+	check(float(g._shown[0]) == 0.0, "nothing at all: empty, no error")
+	g.queue_free()

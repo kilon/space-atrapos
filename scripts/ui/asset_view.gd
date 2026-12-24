@@ -27,7 +27,7 @@ const TURN := 0.32                     # (rad a second: the slow turn)
 var kind := ""                         # "ship" / "character" / "" (nothing yet)
 var id := ""
 var framing := "three_quarter"         # three_quarter / top (from above, nose up) / bust (head and shoulders) / full /
-                                       # front (a character face on, flat - an outline)
+                                       # portrait (as bust, turned to the right) / front (a character face on, flat - an outline)
 var turning := true
 var _vp: SubViewport
 var _pivot: Node3D
@@ -194,7 +194,9 @@ static func _frame(cam: Camera3D, model: Node3D, how: String, aspect := 1.0) -> 
 	if box.size == Vector3.ZERO:
 		return
 	model.set_meta("box", box)   # (its box as made: framed again on a resize, wherever it's moved to)
-	model.position = -box.get_center() if not how in ["bust", "full", "front"] else Vector3(-box.get_center().x, -box.position.y, -box.get_center().z)
+	model.position = -box.get_center() if not how in ["bust", "portrait", "full", "front"] else Vector3(-box.get_center().x, -box.position.y, -box.get_center().z)
+	if how == "portrait":
+		model.position = Vector3(0, -box.position.y, 0)   # (what it holds out is in its box: its head stands over its feet)
 	var c := Vector3.ZERO
 	var dir := Vector3(-0.85, 0.5, -1.15).normalized()   # (from ahead, above and to the side: the nose turned to you)
 	# (turning round its upright axis, seen from a little above: its footprint's diagonal across, foreshortened up and
@@ -225,6 +227,11 @@ static func _frame(cam: Camera3D, model: Node3D, how: String, aspect := 1.0) -> 
 			c = Vector3(0, h * 0.8, 0)
 			r = h * 0.24
 			dir = Vector3(0.1, 0.06, 1.0).normalized()
+		"portrait":   # (head and shoulders, turned three quarters to the picture's right: the health panel's)
+			var h := box.size.y
+			c = Vector3(0, h * 0.868, 0.02)
+			r = h * 0.138
+			dir = Vector3(-0.78, 0.06, 0.62).normalized()
 		"full":
 			var h := box.size.y
 			c = Vector3(0, h * 0.5, 0)

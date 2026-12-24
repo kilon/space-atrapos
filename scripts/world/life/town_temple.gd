@@ -315,7 +315,7 @@ static func _altar(b, e: Dictionary, va: float, emp: String) -> void:
 	_box(b, e, -1.18, va - 0.58, FY + 0.45, 1.18, va + 0.58, FY + 0.75, CosmosTown.FRESCO, false, 3)
 	_box(b, e, -1.25, va - 0.62, FY + 0.95, 1.25, va + 0.62, FY + 1.05, CosmosTown.GILT, false)
 	var y := FY + 1.05
-	b.lathe(at(e, -0.6, va, y), [Vector2(0.06, 0.0), Vector2(0.24, 0.1), Vector2(0.26, 0.13)], 10, CosmosTown.GILT, false)   # (the bowl)
+	b.pot(at(e, -0.6, va, y), [Vector2(0.06, 0.0), Vector2(0.24, 0.1), Vector2(0.26, 0.13)], 10, CosmosTown.GILT)   # (the bowl)
 	b.lathe(at(e, -0.6, va, y + 0.06), [Vector2(0.18, 0.0), Vector2(0.0, 0.05)], 8, CosmosTown.RED, false)                   # (its wine)
 	b.lathe(at(e, 0.65, va + 0.1, y), [Vector2(0.08, 0.0), Vector2(0.1, 0.05), Vector2(0.03, 0.12), Vector2(0.02, 0.18)], 6, TownLamps.BRONZE, false)   # (an oil lamp)
 	b.lathe(at(e, 0.65, va + 0.1, y + 0.18), [Vector2(0.03, 0.0), Vector2(0.025, 0.06), Vector2(0.0, 0.14)], 5, BuildKit.FLAME, false)

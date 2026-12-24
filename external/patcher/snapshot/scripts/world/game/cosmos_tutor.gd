@@ -152,6 +152,11 @@ func _process(delta: float) -> void:
 		if _panel.visible:
 			_panel.visible = false
 		return
+	var low: float = load("res://scripts/world/player/weather_panel.gd").low(self)
+	var top := low + 8.0 if low > 0.0 else 96.0   # (under the weather panel)
+	if _panel.offset_top != top:
+		_panel.offset_top = top
+		_panel.reset_size()
 	var w: Node3D = cosmos.walker if cosmos else null
 	if w:   # (every frame: the way walked - not a jump of the world's origin - and a moment's jet)
 		if _start != Vector3.INF:

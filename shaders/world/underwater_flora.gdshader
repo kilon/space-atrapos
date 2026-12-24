@@ -63,7 +63,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = COLOR.rgb;
+	// (0 .. 1: on a blade thinner than a pixel the anti-aliasing reads the colour past the blade's edge, over 1
+	// or below 0 - pow() of that is not a number, and the glow spreads that one pixel into a flickering ball of light)
+	vec3 col = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));
+	vec3 c = col;
 	float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
 	if (UV2.y >= 4.9) {   // (a bubble: a bright rim, a glint, clear in the middle)
 		if (ndv > 0.72 && ndv < 0.93) {
@@ -87,7 +90,7 @@ void fragment() {
 		vec3 r1 = cross(dy, NORMAL), r2 = cross(NORMAL, dx);
 		float det = dot(dx, r1);
 		vec3 g = sign(det) * (dFdx(hh) * r1 + dFdy(hh) * r2) * 0.09 * (1.0 - far * 0.7);
-		NORMAL = normalize(abs(det) * NORMAL - g);
+		NORMAL = normalize(max(abs(det), 1e-12) * NORMAL - g);
 	} else if (UV.x < 0.3 && UV2.y < 0.05) {
 		// (a coral, a sponge: each colony its own colour - the kind's turned round the wheel a way - and its polyps
 		// in winding ridges)
@@ -103,7 +106,7 @@ void fragment() {
 		vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
 		vec3 r1 = cross(dy, NORMAL), r2 = cross(NORMAL, dx);
 		float det = dot(dx, r1);
-		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(ridge) * r1 + dFdy(ridge) * r2) * 0.007 * (1.0 - far));
+		NORMAL = normalize(max(abs(det), 1e-12) * NORMAL - sign(det) * (dFdx(ridge) * r1 + dFdy(ridge) * r2) * 0.007 * (1.0 - far));
 		c *= 0.72 + 0.4 * clamp(UV.y, 0.0, 1.0);
 		c *= 1.0 + 0.55 * pow(1.0 - ndv, 3.0);   // (soft flesh over the stone: pale at its edges)
 	} else {
@@ -112,11 +115,11 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = mix(0.55, 0.85, UV.x);
 	SPECULAR = 0.35;
-	BACKLIGHT = COLOR.rgb * 0.35 * UV.x;   // (thin blades: lit through)
+	BACKLIGHT = col * 0.35 * UV.x;   // (thin blades: lit through)
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 		ALBEDO *= 0.7;   // (a sponge's inside, a blade's underside)
 	}
-	EMISSION = ALBEDO * fill + COLOR.rgb * COLOR.rgb * UV2.y * glow_k * (0.8 + 0.2 * sin(game_time * 0.9 + v_id * 40.0));
+	EMISSION = ALBEDO * fill + col * col * UV2.y * glow_k * (0.8 + 0.2 * sin(game_time * 0.9 + v_id * 40.0));
 	}
 }

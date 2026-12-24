@@ -62,7 +62,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = COLOR.rgb;
+	vec3 c = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));   // (0 .. 1: at a thin face's edge the anti-aliasing reads it past its ends - pow() of less than 0 is no number, a flash in the glow)
 	c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));   // (sRGB to linear)
 	float chroma = vnoise(v_obj * 2.6 + vec3(0.0, game_time * 0.35, 0.0)) * 0.6 + vnoise(v_obj * 7.0) * 0.4;
 	c *= mix(0.62, 1.08, chroma);

@@ -109,7 +109,7 @@ func _fit() -> void:
 	var w := _want.x
 	var hh := _want.y
 	var big := typing_in()
-	if minimised() and _title:   # (folded: just its header row - the tabs, its name, the button to open it again)
+	if folded() and _title:   # (folded: just its header row - the tabs, its name, the button to open it again)
 		hh = maxf((_title.get_parent() as Control).get_combined_minimum_size().y, 24.0) + 12.0
 	if big:   # (typing in the Proteas console: twice as wide, three times as tall - over the toolbar, kept on screen)
 		var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1920, 1080)
@@ -135,7 +135,7 @@ func _fit() -> void:
 
 ## Whether you're typing in the Proteas tab's console now.
 func typing_in() -> bool:
-	if tab != "proteas" or minimised() or _title == null:
+	if tab != "proteas" or folded() or _title == null:
 		return false
 	var pt := _proteas_page()
 	return pt != null and pt.has_method("is_focused") and bool(pt.call("is_focused"))
@@ -144,7 +144,7 @@ func typing_in() -> bool:
 ## The console opened on its Proteas tab, its input focused (the "console" key - ~): every key is the console's till Esc.
 func open_console() -> void:
 	visible = true
-	if minimised():
+	if folded():
 		set_minimised(false)
 	show_tab("proteas")
 	_fit()
@@ -156,9 +156,21 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		open_console()
 
 
-## The console folded down to its header (Engine meta "event_log_min": kept while the game runs - every scene's the same).
+## The console folded down to its header - how it starts (Engine meta "event_log_min": kept while the game runs - every
+## scene's the same).
 static func minimised() -> bool:
-	return bool(Engine.get_meta("event_log_min", false))
+	return bool(Engine.get_meta("event_log_min", true))
+
+
+## Whether this one's folded (the guide's picture of it never is: its meta "open").
+func folded() -> bool:
+	return minimised() and not has_meta("open")
+
+
+## The key (F3; L on foot): folded (or hidden) - opened; open - folded down to its header.
+func toggle() -> void:
+	set_minimised(visible and not folded())
+	visible = true
 
 
 ## Folds the console down to its header, or opens it again.
@@ -189,9 +201,10 @@ func _apply_min() -> void:
 		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 		b.add_theme_stylebox_override("hover", hover)
 		b.add_theme_stylebox_override("pressed", hover)
-		b.pressed.connect(func(): set_minimised(not minimised()))
+		b.pressed.connect(func(): set_minimised(not folded()))
 		head.add_child(b)
-	var m := minimised()
+	var m := folded()
+	_retitle()
 	if not b.has_meta("min") or bool(b.get_meta("min")) != m:
 		b.set_meta("min", m)
 		EditorIcons.dress_tab(b, "m_restore" if m else "m_minimize", EditorIcons.tip("Restore" if m else "Minimise", "",
@@ -204,6 +217,12 @@ func _apply_min() -> void:
 	if pp:
 		pp.visible = tab == "proteas" and not m
 	_fit()
+	if tab == "events" and not m:
+		_scroll_to_end.call_deferred()
+
+
+func _retitle() -> void:
+	_title.text = {"events": "EVENT LOG", "loading": "LOADING", "proteas": "PROTEAS"}[tab] + "   (%s to %s)" % [Keybinds.fill(Keybinds.ref("event_log")), "open" if folded() else "fold"]
 
 
 ## The Proteas tab's page (the REPL) and its icon - the icon made when missing (live reload: a console from before
@@ -322,16 +341,16 @@ func _built_ahead() -> bool:
 func show_tab(which: String) -> void:
 	tab = which if which in ["events", "loading", "proteas"] else "events"
 	var pt := _proteas_page(tab == "proteas")
-	_text.visible = tab == "events" and not minimised()
-	_load_bar.visible = tab == "loading" and not minimised()
+	_text.visible = tab == "events" and not folded()
+	_load_bar.visible = tab == "loading" and not folded()
 	if pt:
-		pt.visible = tab == "proteas" and not minimised()
+		pt.visible = tab == "proteas" and not folded()
 	if tab == "proteas" and pt:
 		pt.call("focus")
 	for t in _tabs:
 		(_tabs[t] as Button).button_pressed = t == tab
 		(_tabs[t] as Button).modulate = Color.WHITE if t == tab else Color(1, 1, 1, 0.5)
-	_title.text = {"events": "EVENT LOG", "loading": "LOADING", "proteas": "PROTEAS"}[tab] + "   (L to hide)"
+	_retitle()
 	if tab == "events":
 		_scroll_to_end.call_deferred()
 	else:

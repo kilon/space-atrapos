@@ -916,7 +916,7 @@ static func _piece(lb: Variant, id: String, y: float, m: int, s: String, pc: Dic
 			# (on a wall: its back at z = 0, out along +z)
 			lb.box(Vector3(-0.08, y + 1.75, 0.0), Vector3(0.08, y + 2.0, 0.06), S["metal"] if m != 0 else WOOD, false)
 			_beam_between(lb, Vector3(0, y + 1.85, 0.04), Vector3(0, y + 2.05, 0.3), 0.04, 0.04, S["metal"] if m != 0 else BLACK)
-			lb.lathe(Vector3(0, y + 2.02, 0.32), [Vector2(0.04, 0.0), Vector2(0.14, 0.08), Vector2(0.15, 0.12)], 8, TRIM, false)
+			lb.pot(Vector3(0, y + 2.02, 0.32), [Vector2(0.04, 0.0), Vector2(0.14, 0.08), Vector2(0.15, 0.12)], 8, TRIM)
 			lb.lathe(Vector3(0, y + 2.1, 0.32), [Vector2(0.1, 0.0), Vector2(0.05, 0.12), Vector2(0.0, 0.24)], 6, FLAME, false)
 			res["lights"].append(Vector3(0, y + 2.4, 0.4))
 		"chest":
@@ -969,13 +969,13 @@ static func _piece(lb: Variant, id: String, y: float, m: int, s: String, pc: Dic
 		"pithos":
 			var h := 1.35 * float(lb.pv("jar_height", 1.0))
 			var R := 1.35 * 0.34 * float(lb.pv("jar_belly", 1.0))
-			lb.lathe(Vector3(0, y, 0), [Vector2(R * 0.45, 0.0), Vector2(R * 0.8, h * 0.18), Vector2(R, h * 0.42), Vector2(R * 0.96, h * 0.58),
-				Vector2(R * 0.75, h * 0.8), Vector2(R * 0.5, h * 0.9), Vector2(R * 0.52, h * 0.95), Vector2(R * 0.62, h)], 12, [JAR, JAR, TRIM, JAR, JAR, JAR, TRIM], false)
+			lb.pot(Vector3(0, y, 0), [Vector2(R * 0.45, 0.0), Vector2(R * 0.8, h * 0.18), Vector2(R, h * 0.42), Vector2(R * 0.96, h * 0.58),
+				Vector2(R * 0.75, h * 0.8), Vector2(R * 0.5, h * 0.9), Vector2(R * 0.52, h * 0.95), Vector2(R * 0.62, h)], 12, [JAR, JAR, TRIM, JAR, JAR, JAR, TRIM], 0.45)
 			sol.append(AABB(Vector3(-R, y, -R), Vector3(R * 2.0, h, R * 2.0)))
 		"kiln":
 			var kw := float(lb.pv("kiln_width", 1.0))
 			var kh := float(lb.pv("kiln_height", 1.0))
-			lb.lathe(Vector3(0, y, 0), [Vector2(0.75 * kw, 0.0), Vector2(0.78 * kw, 0.5 * kh), Vector2(0.7 * kw, 1.1 * kh), Vector2(0.45 * kw, 1.5 * kh), Vector2(0.18 * kw, 1.7 * kh), Vector2(0.16 * kw, 2.0 * kh)], 14, STONE if m != 3 else TRIM, false)
+			lb.pot(Vector3(0, y, 0), [Vector2(0.75 * kw, 0.0), Vector2(0.78 * kw, 0.5 * kh), Vector2(0.7 * kw, 1.1 * kh), Vector2(0.45 * kw, 1.5 * kh), Vector2(0.18 * kw, 1.7 * kh), Vector2(0.16 * kw, 2.0 * kh)], 14, STONE if m != 3 else TRIM, 0.7)
 			lb.box(Vector3(-0.26, y + 0.18, 0.62), Vector3(0.26, y + 0.62, 0.8), FLAME, false)   # (its mouth, glowing)
 			lb.box(Vector3(-0.34, y + 0.62, 0.6), Vector3(0.34, y + 0.72, 0.84), STONE if m != 3 else BLACK, false)
 			sol.append(AABB(Vector3(-0.75, y, -0.75), Vector3(1.5, 1.6, 1.5)))

@@ -78,6 +78,8 @@ static func build(host: Control, state: String) -> void:
 	stub.add_child(h2)
 	h2.event_log.remove_from_group("event_log")   # (the game's posts stay the game's)
 	h2.event_log.name = "EventLog"
+	h2.event_log.set_meta("open", true)   # (never folded: its lines are what the picture shows)
+	h2.event_log._apply_min()
 	_demo_log(h2.event_log, LOG_FOOT if foot else LOG_FLIGHT)
 	h2.bind(proxy, data)
 	h2.hint.visible = false
@@ -86,7 +88,7 @@ static func build(host: Control, state: String) -> void:
 	h2.gauge.name = "HealthGauge"
 	if foot:
 		h2.gauge.which = "automaton"
-		var outline: Texture2D = load("res://scripts/ui/asset_view.gd").icon("character", "player", 256, "front")
+		var outline: Texture2D = load("res://scripts/ui/asset_view.gd").icon("character", "player", 256, "portrait")
 		h2.gauge.shape_source = func(): return outline
 		h2.gauge.silhouette = outline
 		h2.gauge.hull_name = "HEALTH"
@@ -172,7 +174,7 @@ static func regions(stub: Node) -> Dictionary:
 	# The compass bar: its arch, the box, the latitude and longitude under it.
 	var g: Array = H._compass_geo(vs)
 	var box: Rect2 = H._compass_box(vs)
-	out["Compass"] = Rect2(c.x - float(g[1]) - 8.0, H.COMPASS_TOP - 8.0, float(g[1]) * 2.0 + 16.0, box.end.y + 40.0 - H.COMPASS_TOP)
+	out["Compass"] = Rect2(c.x - H.C_ENDS * float(g[2]) - 8.0, 0.0, H.C_ENDS * float(g[2]) * 2.0 + 16.0, box.end.y + 40.0)
 	var R := vs.y * H.SIGHTS_R
 	if foot:
 		out["Sights"] = Rect2(c - Vector2(22, 22), Vector2(44, 44))
@@ -183,7 +185,7 @@ static func regions(stub: Node) -> Dictionary:
 		var gg: Control = stub.hud2d.gauge
 		if gg:
 			var gr := gg.get_global_rect()
-			out["Readout"] = Rect2(gr.get_center().x + gr.size.x * 0.5 + 30.0, gr.position.y, 270, 125)
+			out["Readout"] = Rect2(gr.position.x + 4.0, gr.end.y + 4.0, 480, 130)
 		var m: Control = stub.hud2d.get_node_or_null("FlightMinimap")
 		if m and m.visible:
 			var RX: float = m.RX

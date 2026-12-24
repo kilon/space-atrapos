@@ -782,6 +782,7 @@ func _weather() -> void:   # (the rain, the snow, the ash, a bolt of lightning: 
 		gp.emitting = true
 		_dest.add_child(gp)
 	_put(QuadMesh.new(), CosmosWeatherFx.bolt_mat(), Vector3(0.5, 0.5, 0))
+	_put(QuadMesh.new(), _shader("res://shaders/world/rain_veil.gdshader"), Vector3(-0.5, 0.5, 0))
 
 
 func _storms() -> void:

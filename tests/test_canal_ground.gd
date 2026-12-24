@@ -392,3 +392,33 @@ func test_walker_in_mochlos_canals() -> void:
 	check(town.get_children().filter(func(ch): return ch is MeshInstance3D).size() > 0, "its meshes in")
 	c.queue_free()
 	await _frames(3)
+
+
+## A jar, an amphora, a cup: seen from above into its mouth there's always a face turned to you - no hole through to the
+## ground - and the inside takes nothing from the dice (a town stays laid out as it was).
+func test_open_pots_have_insides() -> void:
+	for deep: float in [0.0, 0.45]:
+		var b := CosmosTown.Builder.new()
+		b.nat = null
+		b.rng.seed = 3
+		var prof := [Vector2(0.2, 0.0), Vector2(0.45, 0.6), Vector2(0.23, 1.25), Vector2(0.28, 1.4)]
+		b.pot(Vector3(5, 2, 5), prof, 10, [CosmosTown.JAR, CosmosTown.JAR, CosmosTown.TRIM], deep)
+		var after := b.rng.randf()
+		b.rng.seed = 3
+		b.lathe(Vector3(5, 2, 5), prof, 10, [CosmosTown.JAR, CosmosTown.JAR, CosmosTown.TRIM], false)
+		check_eq(after, b.rng.randf(), "the dice as they were")
+		var c := CosmosTown.Builder.new()
+		c.nat = null
+		c.pot(Vector3(5, 2, 5), prof, 10, CosmosTown.JAR, deep)
+		for slant: float in [0.0, 0.3, 0.8]:
+			for r: float in [0.0, 0.1, 0.2]:
+				var to := Vector3(5 + r, 3.4, 5.02)
+				var dir := Vector3(slant, -1, 0.1).normalized()
+				var hit := 0
+				for i in range(0, c.idx.size(), 3):
+					var p0: Vector3 = c.verts[c.idx[i]]
+					var p1: Vector3 = c.verts[c.idx[i + 1]]
+					var p2: Vector3 = c.verts[c.idx[i + 2]]
+					if (p1 - p0).cross(p2 - p0).dot(dir) > 0.0 and Geometry3D.ray_intersects_triangle(to, dir, p0, p1, p2) != null:   # (its front: clockwise)
+						hit += 1
+				check(hit > 0, "a face to see at slant %.1f, %.1f out, deep %.2f" % [slant, r, deep])

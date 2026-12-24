@@ -115,6 +115,18 @@ func set_day_length(mult: float) -> void:
 	day_length = mult if DAY_LENGTHS.any(func(d): return is_equal_approx(float(d[0]), mult)) else DAY_LENGTH_DEFAULT
 	_queue_save()
 
+## How see-through the HUD is on foot (hud_visor.gd): 0 solid .. HUD_CLEAR_MAX. Kept as a meta - live code.
+const HUD_CLEAR := 0.5
+const HUD_CLEAR_MAX := 0.9
+
+func hud_clear() -> float:
+	return float(get_meta("hud_clear", HUD_CLEAR))
+
+func set_hud_clear(v: float) -> void:
+	set_meta("hud_clear", clampf(v, 0.0, HUD_CLEAR_MAX))
+	_queue_save()
+
+
 func set_fps_counter(on: bool) -> void:
 	fps_counter = on
 	_queue_save()
@@ -392,6 +404,7 @@ func reset_to_defaults() -> void:
 	crt_on = CRT_ON_DEFAULT
 	crt_attract = CRT_ATTRACT_DEFAULT
 	fps_counter = fps_counter_default()
+	set_meta("hud_clear", HUD_CLEAR)
 	character_graphics = "3d"
 	_apply_character_graphics()
 	antialias = ANTIALIAS_DEFAULT
@@ -660,6 +673,7 @@ func save_settings() -> void:
 	for k in VOLUMES:
 		cfg.set_value("audio", k, volume(k))
 	cfg.set_value("display", "fps_counter", fps_counter)
+	cfg.set_value("display", "hud_clear", hud_clear())
 	cfg.set_value("display", "character_graphics", character_graphics)
 	cfg.set_value("display", "terrain_3d", terrain_3d)
 	cfg.set_value("display", "antialias", antialias)
@@ -693,6 +707,7 @@ func load_settings() -> void:
 	for k in VOLUMES:
 		set(k + "_volume", clampf(float(cfg.get_value("audio", k, VOLUME_DEFAULTS[k])), 0.0, 1.0))
 	fps_counter = bool(cfg.get_value("display", "fps_counter", fps_counter_default()))
+	set_meta("hud_clear", clampf(float(cfg.get_value("display", "hud_clear", HUD_CLEAR)), 0.0, HUD_CLEAR_MAX))
 	character_graphics = str(cfg.get_value("display", "character_graphics", "3d"))
 	if not CHARACTER_GRAPHICS.any(func(m): return m[0] == character_graphics):
 		character_graphics = "3d"

@@ -376,7 +376,7 @@ def cmd_publish(path):
     cmd_review(None, path, auto=True)   # (always up to date: its written notes kept for unchanged hunks)
     cmd_baseline(str(e["id"]))
     subprocess.run(["git", "add", "-A"], check=True)
-    msg = "Patch %s - %s\n\n%s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" % (e["id"], e["title"], e["summary"])
+    msg = "Patch %s - %s\n\n%s\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n" % (e["id"], e["title"], e["summary"])
     subprocess.run(["git", "commit", "-q", "-F", "-"], input=msg, text=True, check=True)
     subprocess.run(["git", "push", "-q"], check=True)
     print("published patch %s: committed and pushed (%s)" % (e["id"],

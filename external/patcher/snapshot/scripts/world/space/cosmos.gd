@@ -52,6 +52,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						land()
 				elif ship.state == "landed":
 					undock() if docked else ship.take_off()
+			elif walker != null:   # (on foot there's nothing to land: the event log's)
+				hud2d.toggle_event_log()
+		elif Keybinds.pressed(event, "event_log"):
+			hud2d.toggle_event_log()
 		elif Keybinds.pressed(event, "stand_up"):
 			if walker == null and (ship.state == "fly" or (ship.state == "landed" and _dock.is_empty())):
 				get_out()   # (up from the seat - landed, docked, or in flight: the ship flies on)
@@ -268,7 +272,7 @@ func _gauge_on_walker(on: bool) -> void:
 	var g: HealthGauge = hud2d.gauge
 	if on:
 		g.which = "automaton"
-		var outline: Texture2D = load("res://scripts/ui/asset_view.gd").icon("character", "player", 256, "front")   # (its 3D model face on, drawn once)
+		var outline: Texture2D = load("res://scripts/ui/asset_view.gd").icon("character", "player", 256, "portrait")   # (its 3D model's head and shoulders, drawn once)
 		g.shape_source = func(): return outline   # (the automaton's outline, as the 2D game's surface gauge)
 		g.silhouette = outline
 		g.hull_name = "HEALTH"

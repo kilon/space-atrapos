@@ -226,3 +226,32 @@ func test_streamed_round_the_camera_and_on_only_under_water() -> void:
 	c.queue_free()
 	await tree.process_frame
 	await tree.process_frame
+
+
+## A far plant or fish never draws a pixel that isn't a number (the glow made each a flickering ball of light): the
+## colour between a mesh's corners is read past a thin face's edge by the anti-aliasing, a little below 0 - never pow() of
+## it as it is.
+func test_no_pow_of_a_bare_vertex_colour() -> void:
+	var bare := RegEx.create_from_string("pow\\(\\s*COLOR\\b")
+	var dirs: Array = ["res://shaders"]
+	var seen := 0
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(d):
+			dirs.append(d.path_join(sub))
+		for f in DirAccess.get_files_at(d):
+			if not (f.ends_with(".gdshader") or f.ends_with(".gdshaderinc")):
+				continue
+			seen += 1
+			var code := FileAccess.get_file_as_string(d.path_join(f))
+			var at := code.find("void fragment()")
+			if at >= 0:
+				check(bare.search(code, at) == null, "%s: pow() of COLOR in its fragment - clamp(COLOR.rgb, vec3(0.0), vec3(1.0)) first" % f)
+	check(seen > 50, "the shaders were read (%d)" % seen)
+	# (over 1 too: a far reed's edge came out thousands of times too bright - a flash in the glow, elsewhere every frame)
+	for f in ["pbr_vc.gdshader", "world/flora.gdshaderinc", "world/underwater_flora.gdshader", "world/underwater_life.gdshader", "world/fish.gdshader",
+			"world/monster.gdshader", "world/sky_whale.gdshader", "world/kraken.gdshader", "world/arachne.gdshader"]:
+		var body := FileAccess.get_file_as_string("res://shaders/" + f)
+		body = body.substr(body.find("void fragment()"))
+		check(body.contains("clamp(COLOR.rgb, vec3(0.0), vec3(1.0))"), "%s: its vertex colour kept in 0 .. 1" % f)
+		check(body.count("COLOR.rgb") == 1, "%s: COLOR.rgb read once, clamped" % f)

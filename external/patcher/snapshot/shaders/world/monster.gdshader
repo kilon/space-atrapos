@@ -103,6 +103,7 @@ vec3 relief(vec3 nrm, vec3 pos, float h, float amt) {
 }
 
 void fragment() {
+	vec3 vert_c = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));   // (at a thin face's edge the anti-aliasing reads it past its ends - far over 1 or under 0: a flash in the glow)
 	vec3 p = v_obj * scale;              // (a 400 m beast's metres)
 	vec3 n = normalize(v_n);
 	float px = length(fwidth(p));        // (metres a pixel)
@@ -116,7 +117,7 @@ void fragment() {
 	float f_fine = 1.0 - smoothstep(0.1, 0.45, px);
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float fres = pow(1.0 - ndv, 4.0);
-	vec3 base = COLOR.rgb;
+	vec3 base = vert_c;
 	float metal = 1.0 - COLOR.a;
 	float rough = 0.6;
 	float spec = 0.5;
@@ -173,7 +174,7 @@ void fragment() {
 		float pupil = 1.0 - smoothstep(0.8, 1.15, length(e / vec2(0.13, 0.52)));
 		float fibre = vnoise(vec3(uv.y * 46.0, sp * 5.0, 1.7));
 		float ring = smoothstep(0.5, 0.86, sp);
-		vec3 ic = COLOR.rgb * (0.55 + 0.6 * fibre) * mix(1.25, 0.45, ring);
+		vec3 ic = vert_c * (0.55 + 0.6 * fibre) * mix(1.25, 0.45, ring);
 		base = mix(vec3(0.02, 0.018, 0.02), ic * 0.35, iris) * (1.0 - pupil);
 		emit = ic * iris * (1.0 - pupil) * v_c.z * 0.42 * (1.0 + charge * 4.0);
 		rough = mix(0.5, 0.04, iris);
@@ -207,8 +208,8 @@ void fragment() {
 	} else if (v_mat == 5) {
 		// A glowing organ: its light pulsing along it, brightest at its heart.
 		float pulse = 0.72 + 0.28 * sin(uv.x * 2.2 - t * 2.4 + v_c.x);
-		base = glow_color.rgb * COLOR.rgb * 0.2;
-		emit = COLOR.rgb * v_c.z * (0.35 + 1.1 * ndv * ndv) * pulse * (1.0 + charge * 4.0);
+		base = glow_color.rgb * vert_c * 0.2;
+		emit = vert_c * v_c.z * (0.35 + 1.1 * ndv * ndv) * pulse * (1.0 + charge * 4.0);
 		rough = 0.3;
 		sheen = 0.0;
 	} else if (v_mat == 6) {

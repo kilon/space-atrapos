@@ -65,7 +65,8 @@ float nz(vec3 p) {
 }
 
 void fragment() {
-	vec3 base = COLOR.rgb;
+	vec3 vert_c = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));   // (at a thin face's edge the anti-aliasing reads it past its ends - far over 1 or under 0: a flash in the glow)
+	vec3 base = vert_c;
 	float slot = floor(v_look.w + 0.5);
 	float lum = dot(base, vec3(0.2126, 0.7152, 0.0722));
 	vec4 rc = slot > 2.5 ? recolor_glow : (slot > 1.5 ? recolor_accent : (slot > 0.5 ? recolor_main : vec4(0.0)));

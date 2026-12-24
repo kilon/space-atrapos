@@ -106,7 +106,7 @@ float dstripe(float x, float per, float px, float amp) {
 void fragment() {
 	float k = floor(v_kind + 0.5);
 	vec2 m = v_m;
-	vec3 c = v_col;
+	vec3 c = clamp(v_col, vec3(0.0), vec3(1.0));   // (0 .. 1: at a thin stalk's edge the anti-aliasing reads it past its ends - a flash in the glow)
 	// (A pixel's footprint on the ground, m - its longer side: at a slant the patterns fade before they shimmer.)
 	float px = max(length(dFdx(m)), length(dFdy(m)));
 	vec2 sl = vec2(0.0);   // (the surface's slope along u and v)

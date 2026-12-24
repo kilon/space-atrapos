@@ -292,7 +292,7 @@ void fragment() {
 #else
 void fragment() {
 	// (vertex colours are sRGB - as the terrain's colours are: to linear)
-	vec3 sc = COLOR.rgb * v_tint;
+	vec3 sc = clamp(COLOR.rgb, vec3(0.0), vec3(1.0)) * max(v_tint, vec3(0.0));   // (0 .. 1: at a thin face's edge the anti-aliasing reads it past its ends - pow() of less than 0 is no number, a flash in the glow)
 #ifdef LEAF_CARDS
 	bool imp = UV2.x > 6.5;
 	bool on_card = !imp && UV2.x > 2.5;
@@ -409,7 +409,7 @@ void fragment() {
 		vec4 t = textureGrad(bark_tex, vec3(buv, float(kind)), bdx, bdy);
 		if (knit > 0.0) {   // (the bark laid through the whole tree, from its two sides: the same on both limbs)
 			vec3 bp = v_local * v_m / 1.4;
-			vec3 bn = normalize(cross(dFdx(v_local), dFdy(v_local)));
+			vec3 bn = cross(dFdx(v_local), dFdy(v_local));
 			float side = smoothstep(0.35, 0.65, abs(bn.x) / max(abs(bn.x) + abs(bn.z), 1e-3));
 			vec4 t2 = mix(textureGrad(bark_tex, vec3(bp.xy, float(kind)), dFdx(bp.xy), dFdy(bp.xy)), textureGrad(bark_tex, vec3(bp.zy, float(kind)), dFdx(bp.zy), dFdy(bp.zy)), side);
 			t = mix(t, vec4(mix(vec2(0.5), t2.xy, 0.6), t2.zw), knit);

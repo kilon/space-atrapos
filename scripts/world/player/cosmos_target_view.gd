@@ -101,10 +101,11 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## On the right (out of the navigation list's way, top left), under the tutorial's card (top right).
+## On the right (out of the navigation list's way, top left), under the weather and the tutorial's card (top right).
 func _place() -> void:
 	var vr := get_viewport_rect() if is_inside_tree() else Rect2(0, 0, 1920, 1080)
-	position = Vector2(vr.size.x - W - 24.0, maxf(250.0, vr.size.y * 0.235))
+	var low: float = cosmos.hud.right_low() + 10.0 if cosmos and cosmos.get("hud") else 0.0
+	position = Vector2(vr.size.x - W - 24.0, maxf(maxf(250.0, vr.size.y * 0.235), low))
 
 
 ## How big it is (m, from its middle): the camera stands back to fit it.

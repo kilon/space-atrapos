@@ -70,7 +70,7 @@ vec4 ec_texel(int row, int t) {
 }
 
 vec3 ec_linear(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+	return mix(c / 12.92, pow(max(c + 0.055, vec3(0.0)) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
 
 vec3 ec_palette(int i) {

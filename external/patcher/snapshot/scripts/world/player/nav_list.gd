@@ -180,7 +180,11 @@ func _layout() -> void:
 		h += ROW + (6.0 if r["kind"] == "head" else 0.0)
 	h += 12.0
 	var x := 16.0   # (on the left - the target's window is on the right: CosmosTargetView._place)
-	_panel.position = Vector2(x, minf(size.y * TOP, size.y * BOTTOM - h))
+	var hud = cosmos.get("hud") if cosmos else null
+	var top := size.y * TOP
+	if hud and is_instance_valid(hud) and hud.has_method("readout_at"):
+		top = maxf(top, float((hud.readout_at() as Vector2).y) + 142.0)   # (under the ship's readout)
+	_panel.position = Vector2(x, minf(top, size.y * BOTTOM - h))
 	_panel.size = Vector2(W, h)
 
 

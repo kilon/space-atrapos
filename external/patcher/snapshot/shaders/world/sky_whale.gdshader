@@ -58,9 +58,10 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 vert_c = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));   // (at a thin face's edge the anti-aliasing reads it past its ends - far over 1 or under 0: a flash in the glow)
 	float t = ((clock < 0.0 ? game_time : clock) + beat) * speed;
 	float n = vnoise(v_obj * 28.0) * 0.5 + vnoise(v_obj * 110.0) * 0.3 + vnoise(v_obj * 420.0) * 0.2;
-	ALBEDO = COLOR.rgb * (0.7 + 0.6 * n);
+	ALBEDO = vert_c * (0.7 + 0.6 * n);
 	ROUGHNESS = 0.5 - 0.15 * n;
 	METALLIC = 0.0;
 	SPECULAR = 0.6;

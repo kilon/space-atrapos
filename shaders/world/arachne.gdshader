@@ -48,6 +48,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 vert_c = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));   // (at a thin face's edge the anti-aliasing reads it past its ends - far over 1 or under 0: a flash in the glow)
 	float fogk = exp(-v_dist / fog_m * 0.693);
 	vec3 n = normalize(v_n);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - v_world);
@@ -59,7 +60,7 @@ void fragment() {
 	float gloss = COLOR.a;
 	float spec = pow(max(dot(reflect(-l, n), v), 0.0), mix(8.0, 48.0, gloss)) * gloss;
 	float thin = UV.x > 0.5 ? 0.35 : 1.0;   // (a thread: all edge - its rim kept faint)
-	vec3 lit = COLOR.rgb * (key * 0.4 + fill + 0.015) * key_col + key_col * (rim * (0.1 + gloss * 0.18) * thin + spec * 0.45);
+	vec3 lit = vert_c * (key * 0.4 + fill + 0.015) * key_col + key_col * (rim * (0.1 + gloss * 0.18) * thin + spec * 0.45);
 	vec3 col = lit * shadow;
 	col = mix(mist * shadow, col, mix(0.35, 1.0, fogk));
 	float wisp = texture(noise_tex, v_world * 0.004 + vec3(0.0, game_time * 0.01, 0.0)).r;   // (cloud drifting in front)
